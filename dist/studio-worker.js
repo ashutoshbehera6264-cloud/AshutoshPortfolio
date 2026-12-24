@@ -197,14 +197,19 @@ async function init(){
  const ab=await new Response(zipped.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
  const jlen=new DataView(ab).getUint32(12,true),g=JSON.parse(new TextDecoder().decode(new Uint8Array(ab,20,jlen))),start=28+jlen;
  const slice=v=>new Uint8Array(ab,start+(v.byteOffset||0),v.byteLength);
- await Promise.all(g.images.slice(0,4).map(async(im,i)=>{
-   try{
-    const r=await fetch('assets/cover-'+i+'.jpg');if(!r.ok)return;
-    const img=await createImageBitmap(await r.blob());
-    const h=Math.round(img.width*1.5);
-    im.cover=await createImageBitmap(img,0,Math.floor((img.height-h)/2),img.width,h);img.close()
-   }catch{}
- }));
+ // Etched panel identifiers on the actual wall meshes.
+ for(const [i,im] of g.images.slice(0,4).entries()){
+  const panel=new OffscreenCanvas(384,576),c=panel.getContext('2d');
+  const metal=c.createLinearGradient(0,0,384,576);
+  ['#333942','#0b0e13','#181c22'].forEach((v,k)=>metal.addColorStop(k/2,v));
+  c.fillStyle=metal;c.fillRect(0,0,384,576);
+  c.fillStyle='#ffffff09';for(let y=0;y<576;y+=5)c.fillRect(0,y,384,1);
+  c.strokeStyle='#bec8d455';c.lineWidth=2;c.strokeRect(12,12,360,552);
+  c.textAlign='center';c.fillStyle='#e0e6ee';c.font='bold 100px sans-serif';c.fillText('0'+(i+1),192,284);
+  c.font='bold 29px sans-serif';c.fillText(['FOOD & BEVERAGE','HOSPITALITY','INTERIORS','REAL ESTATE'][i],192,345,336);
+  c.shadowColor='#ff281b';c.shadowBlur=20;c.fillStyle='#ff392c';c.fillRect(146,395,92,6);
+  im.cover=panel.transferToImageBitmap()
+ }
  if(!gl)return software(g,ab,start,slice);
  try {
  function program(v,f){

@@ -144,3 +144,13 @@
 @media(prefers-reduced-motion:reduce){#roomMesh{transition:none}}
 
 .category-cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;pointer-events:none}.film-screen .scan{z-index:2}.film-screen .caption{z-index:3}
+#exhibition{background:radial-gradient(ellipse,#282a30,#07080a)}
+.fallback #exhibition{background:url(assets/studio-hd.jpg) center/cover}
+.walk.looking.hit{cursor:pointer}
+#cameraBar{bottom:max(20px,env(safe-area-inset-bottom));left:4%;right:4%;flex-direction:row;gap:8px}
+#cameraHint{font:400 13px/1.55 Space,sans-serif;color:#ffffffcb;text-align:left}
+#views,#done{min-height:38px;font-size:13px;background-color:#0b0c0e88;border:1px solid #ffffff38;border-radius:22px}
+#views{padding:5px 31px 5px 14px;width:148px}
+#done{padding:0;width:38px;font-size:21px}
+.camera-controls{gap:6px}
+@media(max-width:660px){#cameraBar{flex-direction:column}#cameraHint{font-size:12px;text-align:center}}

@@ -94,9 +94,10 @@ else runOpening();
 
 const tour=document.querySelector('.tour'),hero=document.querySelector('.walk'),intro=$('intro'),info=$('projectInfo'),toggle=$('motionToggle'),dialog=$('player'),main=$('mainVideo'),title=$('videoTitle'),enter=$('enter'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const portalFX=createPortal($('portalScene'),$('portalShell'),$('portalSparks'),$('portalControls'),()=>document.body.classList.remove('opening-active'));
-const exhibition=createExhibition(),header=document.querySelector('header'),bar=document.querySelector('.tour-footer');
+const exhibition=createExhibition(i=>jump(i+3)),header=document.querySelector('header'),bar=document.querySelector('.tour-footer');
 const labels=['Workshop','Selected work',...projectData.map(p=>p.name)],stopCount=labels.length;
 let w,h,stepHeight,mobile,inView=true,paused=reduced.matches,restore=null,active=-1;
+let roomOnly=true,unlockUntil=0;
 let journey=0,selected=0,px=0,py=0,mx=0,my=0,last=0,time=0;
 function resize(){
  w=hero.clientWidth;h=hero.clientHeight;mobile=w/h<.94;
@@ -108,6 +109,7 @@ if(direct){journey=selected=1;window.scrollTo({top:0,behavior:'instant'})}
 function jump(i){
  if(opening||document.body.classList.contains('opening-active'))return;
  if(direct&&i<1)i=1;
+ roomOnly=false;unlockUntil=performance.now()+1000;
  if(i>stopCount){$('catalog').scrollIntoView();return}
  window.scrollTo({top:tour.offsetTop+Math.max(i-(direct?1:0),0)*stepHeight,behavior:paused?'instant':'smooth'});
 }
@@ -117,6 +119,7 @@ const dots=labels.map((label,i)=>{
 $('enterPortal').onclick=()=>jump(1);$('next').onclick=()=>jump(selected+1);$('prev').onclick=()=>jump(selected-1);
 $('returnRoom').onclick=()=>jump(2);
 for(const a of document.querySelectorAll('a[href="#work"],a[href="#home"]'))a.onclick=e=>{e.preventDefault();jump(a.hash==='#home'?1:2)};
+document.querySelectorAll('a[href="#about"],a[href="#catalog"]').forEach(a=>a.addEventListener('click',()=>{roomOnly=false;unlockUntil=performance.now()+1200}));
 hero.addEventListener('pointermove',e=>{
  mx=clamp(2*e.clientX/w-1,-1,1);my=clamp(2*(e.clientY-hero.getBoundingClientRect().top)/h-1,-1,1)
 });
@@ -156,9 +159,9 @@ const grade=document.querySelector('.room-grade');
 function renderWorkshop(j){
  const grid=ease(j-1),focus=ease(j-2),index=clamp(j-3,0,3);
 
- const reveal=ease((j-.65)/.35),overview=reveal*(1-ease((j-1)*2.4));
- const looking=hero.classList.contains('looking');
- $('exhibition').inert=j<.9;bar.hidden=looking;intro.hidden=looking;intro.style.opacity=overview;intro.inert=overview<.45;
+ const overview=0;
+
+ $('exhibition').inert=j<.9;bar.hidden=j<1.55;intro.hidden=true;intro.style.opacity=overview;intro.inert=overview<.45;
  $('galleryHeading').style.opacity=ease((j-1.42)*2.1)*(1-ease((j-2)*2.35));
  grade.style.setProperty('--shade',(.015+.53*grid+.16*focus).toFixed(3));
  const pick=Math.round(index);setActive(focus>.43?pick:-1);
@@ -188,6 +191,7 @@ function renderWorkshop(j){
 let snapTimer;
 window.addEventListener('scroll',()=>{
  clearTimeout(snapTimer);
+ if(roomOnly&&!opening&&!hero.classList.contains('fallback')&&scrollY>tour.offsetTop+(direct?0:stepHeight)+2){window.scrollTo({top:tour.offsetTop+(direct?0:stepHeight),behavior:'instant'});return}
  if(opening||dialog.open||reduced.matches)return;
  snapTimer=setTimeout(()=>{
   const p=(scrollY-tour.offsetTop)/stepHeight+(direct?1:0);
@@ -201,6 +205,7 @@ function tick(now){
  const target=opening?0:clamp((scrollY-tour.offsetTop)/stepHeight+(direct?1:0),direct?1:0,stopCount);
  journey=paused||Math.abs(target-journey)<.001?target:lerp(journey,target,1-Math.exp(-dt/72));
  selected=Math.round(journey);$('prev').disabled=direct&&selected===1;
+ if(selected===1&&Math.abs(target-1)<.01&&Math.abs(journey-1)<.01&&performance.now()>unlockUntil)roomOnly=true;
  const section=$('about').getBoundingClientRect().top<h*.68?'#about':selected>=2?'#work':'#home';
  for(const a of header.querySelectorAll('nav a'))a.classList.toggle('active',a.hash===section);
  if(!inView||!w||!h)return;
