@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#09090b"><meta name="description" content="Ashutosh — multidisciplinary designer. Design, motion and visual storytelling."><title>Ashutosh — Creative Portfolio</title><link rel="preload" as="image" href="assets/ashutosh-last.png"><link rel="stylesheet" href="style.css?edition=studioCovers"><link rel="stylesheet" href="workshop.css?v=covers1"></head>
+<body class="opening-active">
+<div id="openingLoader" class="opening-loader" role="dialog" aria-modal="true" aria-label="Portfolio cinematic opening">
+  <img class="frozen-title" src="assets/ashutosh-last.png" alt="" aria-hidden="true">
+  <video id="openingVideo" poster="assets/ashutosh-first.jpg" src="assets/ashutosh-hd.mp4" playsinline webkit-playsinline disablepictureinpicture disableremoteplayback preload="auto" tabindex="-1" aria-hidden="true"></video>
+  <p id="introHint" role="status" aria-live="polite" hidden></p>
+  <div class="opening-controls"><button type="button" id="skipOpening" aria-label="Skip intro" aria-keyshortcuts="Escape"><span aria-hidden="true"></span></button></div>
+</div>
+<header class="masthead"><a href="#home" class="mark" aria-label="Ashutosh portfolio home"><span>ASHUTOSH</span><b>PORTFOLIO</b></a><nav aria-label="Main navigation"><a href="#home" class="active">Workshop</a><a href="#work">Work</a><a href="#about">About</a></nav><button id="replay" class="outline"><i class="play-icon"></i> Replay intro</button></header>
+<main>
+<div class="tour" id="home">
+  <div class="tour-pin">
+    <section class="hero walk" aria-label="Interactive 3D holographic portfolio workshop">
+      <section id="portalScene" class="portal-scene" aria-label="Portal entrance">
+        <div class="portal-shell" id="portalShell" aria-hidden="true"><img class="frozen-title" src="assets/ashutosh-last.png" alt="" fetchpriority="high"></div>
+        <canvas id="portalSparks" aria-hidden="true"></canvas>
+        <video id="portalOpenClip" src="assets/portal-open.mp4" muted playsinline preload="auto" aria-hidden="true"></video>
+        <video id="portalHoldClip" src="assets/portal-hold.mp4" muted playsinline preload="auto" loop aria-hidden="true"></video>
+        <div class="portal-controls" id="portalControls">
+          <button id="enterPortal" class="portal-enter">Enter the workshop</button>
+          <p><span class="scroll-mouse"><i></i></span> Scroll to enter the portal</p>
+        </div>
+      </section>
+      <div id="exhibition" inert>
+        <canvas id="roomMesh" aria-hidden="true"></canvas>
+        <div class="room-grade"></div>
+
+        <h2 id="galleryHeading">Selected work</h2><div id="displays"></div>
+      </div>
+      <div class="hero-copy" id="intro" inert><div class="identity">
+        <h1 id="hero-title">ASHUTOSH<span class="period">.</span></h1>
+        <p class="eyebrow"><span></span>Multidisciplinary designer<span></span></p>
+        </div>
+        <div class="intro-actions"><button id="look" type="button" disabled><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="8.1"/><ellipse cx="12" cy="12" rx="3.7" ry="8.1"/><path d="M4 12h16"/></svg><span>Loading 3D</span></button><a href="#work" class="primary" id="explore">Explore work</a></div>
+      </div>
+      <div id="cameraBar" hidden>
+        <span id="cameraHint">Drag to look around · WASD to move</span>
+        <div class="camera-controls"><select id="views" aria-label="Workshop camera"></select><button id="done" type="button">Done</button></div>
+      </div>
+      <article id="projectInfo" class="project-info" hidden>
+        <button class="return-room" id="returnRoom"><i aria-hidden="true"></i> All categories</button>
+        <h2 id="projectName"></h2>
+        <p id="projectBlurb"></p>
+        <div class="category-films" id="categoryFilms"></div><button class="primary" id="projectPlay"><i class="play-icon"></i> Play film</button>
+      </article>
+      <div class="tour-footer" inert>
+        <div class="travel-hint"><span class="scroll-mouse"><i></i></span><span id="travelText">Scroll to explore</span></div>
+        <div class="journey" aria-label="Gallery navigation"><button class="journey-prev" id="prev" aria-label="Previous gallery stop">‹</button><div class="steps" id="steps"></div><button class="journey-next" id="next" aria-label="Next gallery stop">›</button></div>
+        <div class="tour-options"><button id="motionToggle" aria-pressed="false" class="motion-toggle"><span class="pause-icon"></span> Pause motion</button><a href="#catalog" class="skip">Browse all</a></div>
+      </div>
+    </section>
+  </div>
+  <div id="work" class="work-anchor" aria-hidden="true"></div>
+</div>
+<section id="catalog" class="work content-section" aria-label="Browse all projects"><div class="section-head"><div><p class="eyebrow small">SELECTED WORK</p><h2>Stories in motion.</h2></div><p>Explore my work by industry.</p></div><div class="category-grid">
+  <section class="category-group"><div class="category-heading"><h3>Food &amp; Beverage</h3><span>3 films</span></div><div class="case-grid">
+  <button class="case" data-project="shadab"><div class="case-media"><img src="assets/shadab.jpg" alt="Food storytelling film" loading="lazy"><div class="case-play"><i class="play-icon"></i></div></div><div class="case-info"><h3>Culinary storytelling</h3><span>Film</span></div></button>
+  <button class="case" data-project="food"><div class="case-media"><img src="assets/cover-0.jpg" alt="Food and culture film" loading="lazy"><div class="case-play"><i class="play-icon"></i></div></div><div class="case-info"><h3>Food in motion</h3><span>Visual content</span></div></button>
+  <button class="case" data-project="tea"><div class="case-media"><img src="assets/tea.jpg" alt="Beverage film excerpt" loading="lazy"><div class="case-play"><i class="play-icon"></i></div></div><div class="case-info"><h3>Beverage craft</h3><span>Motion</span></div></button></div></section>
+  <section class="category-group"><div class="category-heading"><h3>Hospitality</h3><span>1 film</span></div><div class="case-grid"><button class="case" data-project="kanuma"><div class="case-media"><img src="assets/cover-1.jpg" alt="Hospitality visual storytelling" loading="lazy"><div class="case-play"><i class="play-icon"></i></div></div><div class="case-info"><h3>Dining experiences</h3><span>Film</span></div></button></div></section>
+  <section class="category-group"><div class="category-heading"><h3>Interiors</h3><span>1 film</span></div><div class="case-grid"><button class="case" data-project="theos"><div class="case-media"><img src="assets/cover-2.jpg" alt="Interior design film" loading="lazy"><div class="case-play"><i class="play-icon"></i></div></div><div class="case-info"><h3>Living spaces</h3><span>Visual content</span></div></button></div></section>
+  <section class="category-group"><div class="category-heading"><h3>Real Estate</h3><span>1 film</span></div><div class="case-grid"><button class="case" data-project="architecture"><div class="case-media"><img src="assets/cover-3.jpg" alt="Real estate and architectural film" loading="lazy"><div class="case-play"><i class="play-icon"></i></div></div><div class="case-info"><h3>Architectural perspectives</h3><span>Film</span></div></button></div></section>
+</div>
+</section>
+<section id="about" class="about content-section"><div><p class="eyebrow small">ABOUT ME</p><h2>Many disciplines.<br>One creative vision.</h2></div><div><p>I'm Ashutosh, a multidisciplinary designer working across visual design, motion and storytelling. I bring ideas to life through crafted visual experiences.</p><div class="discipline"><span>Visual design</span><span>Motion</span><span>Creative storytelling</span></div></div></section>
+</main>
+<footer class="site-footer"><a class="mark" href="#home"><span>ASHUTOSH</span><b>PORTFOLIO</b></a><div class="footer-links"><a href="#home">Back to top</a></div></footer>
+<dialog id="player" aria-labelledby="videoTitle"><div class="player-head"><h2 id="videoTitle">Cinematic opening</h2><button id="close" class="close" aria-label="Close video">×</button></div><video id="mainVideo" controls playsinline preload="none"></video><div class="player-foot"><button id="enter" class="primary">Enter portfolio</button></div></dialog>
+<script src="portal.js"></script><script src="workshop.js?v=covers1"></script><script src="app.js?edition=studioCovers"></script></body></html>
