@@ -25,7 +25,7 @@ async function software(g,ab,start,slice){
   const a=g.accessors[i],v=g.bufferViews[a.bufferView],Ty=({5126:Float32Array,5125:Uint32Array,5123:Uint16Array,5121:Uint8Array})[a.componentType];
   return new Ty(ab,start+(v.byteOffset||0)+(a.byteOffset||0),a.count*({SCALAR:1,VEC3:3,VEC4:4,VEC2:2}[a.type]))
  };
- replaceMedia=(i,img)=>{const w=c.width=i>=4?1520:384,h=c.height=i>=4?720:576;ctx.drawImage(img,0,0,w,h);textures[i]={w,h,data:new Uint32Array(ctx.getImageData(0,0,w,h).data.buffer)}};
+ replaceMedia=(i,img)=>{const w=c.width=i>=4?1280:384,h=c.height=i>=4?720:576;ctx.drawImage(img,0,0,w,h);textures[i]={w,h,data:new Uint32Array(ctx.getImageData(0,0,w,h).data.buffer)}};
 
  let mats=[];
  for(const [i,im] of g.images.entries()){
@@ -196,7 +196,8 @@ async function composeDesk(g,ab,start,slice){
   const xyz=new Float32Array(ab,start+(v.byteOffset||0)+(a.byteOffset||0),12);
   const ae=slot===5,cx=ae?-3.92:-5.45;
   for(let j=0;j<12;j+=3){
-   xyz[j]=cx+(xyz[j]<(ae?-4.26:-5.79)?-.68:.68);
+   xyz[j]=cx+(xyz[j]<(ae?-4.26:-5.79)?-.685:.685);
+   xyz[j+1]=xyz[j+1]<1.684?1.299:2.069;
    xyz[j+2]=2.871
   }
   // Fit the supplied captures to the physical display without stretching.
@@ -204,9 +205,8 @@ async function composeDesk(g,ab,start,slice){
    const response=await fetch(ae?'assets/after-effects.webp':'assets/resolve.webp');
    if(!response.ok)continue;
    const img=await createImageBitmap(await response.blob());
-   const panel=new OffscreenCanvas(1520,720),c=panel.getContext('2d');
-   c.fillStyle='#101014';c.fillRect(0,0,panel.width,panel.height);
-   const scale=Math.min(panel.width/img.width,panel.height/img.height);
+   const panel=new OffscreenCanvas(1280,720),c=panel.getContext('2d');
+   const scale=Math.max(panel.width/img.width,panel.height/img.height);
    const w=img.width*scale,h=img.height*scale;
    c.drawImage(img,(panel.width-w)/2,(panel.height-h)/2,w,h);
    img.close();
