@@ -160,6 +160,35 @@ function updateArm(time){
   }
  }
 }
+// The trim mesh contains both fixed hardware and parts of the floating logo.
+const projector=(mesh,m)=>mesh.name.includes('Signal A')||
+ (mesh.name.includes('Projector trim')&&(m===10||m===15));
+const speed=y=>y<.78?4:y<.85?-5:y<.96?6:y<1.07?-4:y<1.16?3:1;
+const halos=[];
+let phase=0;
+function traceRings(g,ab,start){
+ for(const mesh of g.meshes)for(const p of mesh.primitives){
+  if(!projector(mesh,p.material)||![9,10].includes(p.material))continue;
+  const a=g.accessors[p.attributes.POSITION],v=g.bufferViews[a.bufferView];
+  const xyz=new Float32Array(ab,start+(v.byteOffset||0)+(a.byteOffset||0),3*a.count);
+  const used=new Set();
+  for(let i=0;i<xyz.length;i+=3){
+   const x=xyz[i],y=xyz[i+1],z=xyz[i+2];
+   if(y<.71||y>=1.16)continue;
+   const id=speed(y)+':'+Math.round(Math.atan2(z,x)*52);
+   if(used.has(id))continue;
+   used.add(id);halos.push([x,y,z,speed(y),p.material===9?-2:-1])
+  }
+ }
+}
+function spinRings(seconds){
+ phase=seconds*Math.PI/9;
+ if(!lights[0])return;
+ for(const [x,y,z,k,type] of halos){
+  const c=Math.cos(phase*k),s=Math.sin(phase*k);
+  arcs.push(c*x-s*z,y,s*x+c*z,type)
+ }
+}
 function startLoop(render){paint=render;postMessage({status:'ready',gpu:!!gl})}
 self.onmessage=async ({data})=>{
  try{
@@ -168,7 +197,7 @@ self.onmessage=async ({data})=>{
    gl=canvas.getContext('webgl2',{antialias:true,alpha:false});
    await init();return
   }
-  setPower(data.cue??8);updateArm(data.robot??-1);
+  setPower(data.cue??8);updateArm(data.robot??-1);spinRings(data.spin||0);
   flash=data.flash||0;if(flash)strike=data.strike;eye=data.eye;need=data.moving;innerWidth=data.w;innerHeight=data.h;devicePixelRatio=data.dpr;
   paint();
   const frame=canvas.transferToImageBitmap();
@@ -209,9 +238,9 @@ async function software(g,ab,start,slice){
    for(let k=0;k<3;k++)base[i+k]=em?C[k]*gain:C[k]*(.034+ao[j+k]*gain+bounce)*(.44+1.12*spot)+spot*(7+metal*10)*(1-k*.065)
   }
 
-  const full={arm:isArm(mesh),pos,ix,uv,tex,color,base,metal,ao,n,em,proj:new Float32Array(pos.length),floor,map};
+  const full={arm:isArm(mesh),logo:projector(mesh,prim.material),pos,ix,uv,tex,color,base,metal,ao,n,em,proj:new Float32Array(pos.length),floor,map};
   draws.push(full);
-  if(full.arm||ix.length<2200||tex>=0&&tex<6||mesh.name.includes('Signal A'))continue;
+  if(full.logo||full.arm||ix.length<2200||tex>=0&&tex<6||mesh.name.includes('Signal A'))continue;
   // Spatial clustering gives camera moves a lighter mesh. The static view always uses every triangle.
   const grid=floor?4:mesh.name.includes('Shell')?5:mesh.name.includes('turntable')?28:20;
   const id=new Map(),count=pos.length/3,ids=new Uint32Array(count),links=new Uint32Array(count);
@@ -360,11 +389,19 @@ async function software(g,ab,start,slice){
    const x=arcs[k]-X,y=sign*arcs[k+1]-Y,z=arcs[k+2]-Z,v=x*st-z*ct,d=cp*v+sp*y;
    if(d<zNear)continue;
    const u=W*.5+focal*(ct*x+st*z)/d,b=H*.5+focal*(sp*v-cp*y)/d;
-   const r=Math.min(42,Math.max(1.3,focal*arcs[k+3]/d));
+   const type=arcs[k+3],halo=type<0;
+   const r=Math.min(42,Math.max(1.3,focal*(halo?.095:type)/d));
    for(let j=Math.max(0,Math.floor(b-r));j<=Math.min(H-1,b+r);j++)
     for(let i=Math.max(0,Math.floor(u-r));i<=Math.min(W-1,u+r);i++){
-     const id=j*W+i;if(zbuf[id]*d>1)continue;
+     const id=j*W+i;if(zbuf[id]*(halo?d-.014:d)>1)continue;
      const q=((i-u)**2+(j-b)**2)/(r*r),p=buf[id];
+     if(halo){
+      if(q<1){
+       const bloom=lights[0]*(37*Math.exp(-5*q)+52*Math.exp(-65*q)),white=type===-2;
+       buf[id]=pack((p&255)+bloom,((p>>8)&255)+bloom*(white?.87:.09),((p>>16)&255)+bloom*(white?.81:.065))
+      }
+      continue
+     }
      if(q<1)buf[id]=pack((p&255)+170*Math.exp(-24*q),((p>>8)&255)+220*Math.exp(-14*q),((p>>16)&255)+220*Math.exp(-6*q))
     }
   }
@@ -413,7 +450,16 @@ async function software(g,ab,start,slice){
     d.n[i]=c*d.norm[i]-s*d.norm[i+2];d.n[i+2]=s*d.norm[i]+c*d.norm[i+2]
    }
   }
-  const key=yaw+':'+eye.join()+':'+innerWidth+':'+innerHeight+':'+lights.join()+':'+flash+':'+strike+':'+need;
+  for(const d of draws)if(d.logo){
+   d.rest??=d.pos.slice();d.norm??=d.n.slice();
+   for(let i=0;i<d.pos.length;i+=3){
+    const y=d.rest[i+1];if(y<.71)continue;
+    const a=phase*speed(y),c=Math.cos(a),s=Math.sin(a),x=d.rest[i],z=d.rest[i+2];
+    d.pos[i]=c*x-s*z;d.pos[i+2]=s*x+c*z;
+    d.n[i]=c*d.norm[i]-s*d.norm[i+2];d.n[i+2]=s*d.norm[i]+c*d.norm[i+2]
+   }
+  }
+  const key=phase+':'+yaw+':'+eye.join()+':'+innerWidth+':'+innerHeight+':'+lights.join()+':'+flash+':'+strike+':'+need;
   if(old!==key){old=key;pass(true)}
   pass(false)
 
@@ -489,6 +535,7 @@ async function init(){
   c.fillText(['FOOD & BEVERAGE','HOSPITALITY','INTERIORS','REAL ESTATE'][i],18,544,348);
   im.cover=panel.transferToImageBitmap()
  }));
+ traceRings(g,ab,start);
  await composeDesk(g,ab,start,slice);
  if(!gl)return software(g,ab,start,slice);
  try {
@@ -502,7 +549,7 @@ async function init(){
  }
  const prog=program(`
  layout(location=0) in vec3 P;layout(location=1) in vec3 N;layout(location=2) in vec2 T;
- uniform vec3 eye,F,U,R;uniform vec2 lens;uniform float mirror,turn,pointScale;
+ uniform vec3 eye,F,U,R;uniform vec2 lens;uniform float mirror,turn,pointScale,spinAngle;
  layout(location=3) in vec4 Light;out vec4 illum;out vec3 p,n;out vec2 uv;
  void main(){
  illum=Light;p=P;n=N;uv=T;
@@ -511,10 +558,17 @@ async function init(){
   mat2 rot=mat2(cos(turn),sin(turn),-sin(turn),cos(turn));
   p.xz=rot*delta+vec2(4.13,.43);n.xz=rot*N.xz;
  }
+ if(spinAngle!=0.&&P.y>=.71){
+  float k=P.y<.78?4.:P.y<.85?-5.:P.y<.96?6.:P.y<1.07?-4.:P.y<1.16?3.:1.;
+  float a=spinAngle*k;
+  mat2 rot=mat2(cos(a),sin(a),-sin(a),cos(a));
+  p.xz=rot*P.xz;n.xz=rot*N.xz;
+ }
  vec3 d=p*vec3(1.,mirror,1.)-eye;
  float z=dot(d,F);
- gl_PointSize=clamp(pointScale*T.x/max(.05,z),2.,84.);
+ gl_PointSize=clamp(pointScale*(T.x<0.?.19:T.x)/max(.05,z),2.,84.);
  gl_Position=vec4(vec2(dot(d,R),dot(d,U))*lens,1.00023*z-.07001,z);
+ if(pointScale>0.&&T.x<0.)gl_Position.z-=.0011/max(z,.06);
  }`,`
  in vec3 p,n;in vec2 uv;in vec4 illum;
  uniform vec3 eye,col,emit;
@@ -575,6 +629,11 @@ async function init(){
  void main(){
   if(mode==6){
    vec2 q=2.*gl_PointCoord-1.;
+   if(uv.x<0.){
+    float r2=dot(q,q);
+    vec3 tint=uv.x< -1.5?vec3(1.,.87,.81):vec3(1.,.09,.065);
+    frag=vec4(cueLevel[0]*tint*(.145*exp(-5.*r2)+.205*exp(-65.*r2)),1.);return;
+   }
    frag=vec4(vec3(.67,.86,1.)*exp(-dot(q,q)*vec3(24.,14.,6.)),1.);return;
   }
   if(mode==5){
@@ -675,7 +734,7 @@ async function init(){
   }
   let a=buf(prim.indices,gl.ELEMENT_ARRAY_BUFFER),t=pm.baseColorTexture?images[g.textures[pm.baseColorTexture.index].source]:null;
   let mode=m.name==='Polished terrazzo'?1:m.name==='Ocean'?3:pm.metallicRoughnessTexture?4:t?2:0;
-  draws.push({arm:isArm(mesh),vao,a,m,pm,t,mode});
+  draws.push({arm:isArm(mesh),logo:projector(mesh,prim.material),vao,a,m,pm,t,mode});
  }
  const sparks=gl.createVertexArray(),particles=gl.createBuffer();
  gl.bindVertexArray(sparks);gl.bindBuffer(gl.ARRAY_BUFFER,particles);
@@ -711,14 +770,15 @@ async function init(){
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(arcs),gl.DYNAMIC_DRAW)
  }
  for(let sign of [-1,1]){
- gl.uniform1f(u('turn'),0);
+ gl.uniform1f(u('pointScale'),0);gl.uniform1f(u('spinAngle'),0);gl.uniform1f(u('turn'),0);
  gl.uniform1f(u('mirror'),sign);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,sign===1?mirror:images[0]);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,images[0]);
  gl.bindFramebuffer(gl.FRAMEBUFFER,sign===1?null:fb);gl.viewport(0,0,sign===1?W:W>>1,sign===1?H:H>>1);
  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.uniform1i(u('mode'),5);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,night);
  gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,bolt);
  gl.bindVertexArray(skyVAO);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
- for(const {arm,vao,a,m,pm,t,mode} of draws){
+ for(const {arm,logo,vao,a,m,pm,t,mode} of draws){
+   gl.uniform1f(u('spinAngle'),logo?phase:0);
    gl.uniform1f(u('turn'),arm?yaw:0);
    if(mode===1&&sign===-1)continue;
    gl.uniform3fv(u('col'),(pm.baseColorFactor||[1,1,1,1]).slice(0,3));gl.uniform3fv(u('emit'),m.emissiveFactor||[0,0,0]);
@@ -731,7 +791,7 @@ async function init(){
    gl.bindVertexArray(vao);gl.drawElements(gl.TRIANGLES,a.count,a.componentType,a.byteOffset||0)
  }
  if(arcs.length){
-  gl.uniform1f(u('turn'),0);gl.uniform1i(u('mode'),6);
+  gl.uniform1f(u('spinAngle'),0);gl.uniform1f(u('turn'),0);gl.uniform1i(u('mode'),6);
   gl.uniform1f(u('pointScale'),lens*(sign===1?H:H>>1));
   gl.bindVertexArray(sparks);gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
   gl.drawArrays(gl.POINTS,0,arcs.length/4);

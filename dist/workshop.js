@@ -12,6 +12,7 @@ const shots=[
  const $=id=>document.getElementById(id),clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
  const canvas=$('roomMesh'),ctx=canvas.getContext('2d',{alpha:false}),hero=document.querySelector('.hero'),bar=$('cameraBar'),views=$('views');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ let spinTime=0,spinTick=0;
  let power=0,powerTick=0;
  let stormTime=0,stormTick=0;
  let worker,busy=false,gpu=false,ready=false,enabled=false,angle=0,target,eye,keys={},old='',drag=null,previous=0,lastSent=0,sent=null,shown=null;
@@ -35,7 +36,7 @@ const shots=[
   console.warn('Using the workshop render on this device.');
  }
  try{
-  worker=new Worker('studio-worker.js?v=robot1');
+  worker=new Worker('studio-worker.js?v=orbit1');
   worker.onmessage=({data})=>{
     if(data.status==='error'){console.warn(data.message);fail();return}
     if(data.status==='ready'){gpu=data.gpu;ready=true;return}
@@ -160,9 +161,12 @@ const shots=[
   // Keep the arm running even with a stationary camera.
   const hz=gpu?30:12;
   const robot=animateStorm&&cue>3&&j<1.99?Math.floor(now*hz/1000)/hz:-1;
-  const hash=[w,h,robot,cue,flash,strike,...eye.map(x=>x.toFixed(gpu?4:3)),moving].join(',');
+  if(animateStorm&&cue>0&&j<1.99)spinTime=(spinTime+Math.min(.15,(now-(spinTick||now))/1000))%18;
+  spinTick=now;
+  const spin=Math.floor(spinTime*hz)/hz;
+  const hash=[w,h,spin,robot,cue,flash,strike,...eye.map(x=>x.toFixed(gpu?4:3)),moving].join(',');
   if(hash===old)return;
   old=hash;busy=true;lastSent=now;
-  sent=eye.slice();worker.postMessage({w,h,eye,moving,robot,cue,flash,strike,dpr:devicePixelRatio||1});
+  sent=eye.slice();worker.postMessage({w,h,eye,moving,spin,robot,cue,flash,strike,dpr:devicePixelRatio||1});
  };
 }
