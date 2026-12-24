@@ -197,19 +197,29 @@ async function init(){
  const ab=await new Response(zipped.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
  const jlen=new DataView(ab).getUint32(12,true),g=JSON.parse(new TextDecoder().decode(new Uint8Array(ab,20,jlen))),start=28+jlen;
  const slice=v=>new Uint8Array(ab,start+(v.byteOffset||0),v.byteLength);
- // Etched panel identifiers on the actual wall meshes.
- for(const [i,im] of g.images.slice(0,4).entries()){
+ // Compose the category art once, directly on the four wall meshes.
+ await Promise.all(g.images.slice(0,4).map(async(im,i)=>{
   const panel=new OffscreenCanvas(384,576),c=panel.getContext('2d');
-  const metal=c.createLinearGradient(0,0,384,576);
-  ['#333942','#0b0e13','#181c22'].forEach((v,k)=>metal.addColorStop(k/2,v));
-  c.fillStyle=metal;c.fillRect(0,0,384,576);
-  c.fillStyle='#ffffff09';for(let y=0;y<576;y+=5)c.fillRect(0,y,384,1);
-  c.strokeStyle='#bec8d455';c.lineWidth=2;c.strokeRect(12,12,360,552);
-  c.textAlign='center';c.fillStyle='#e0e6ee';c.font='bold 100px sans-serif';c.fillText('0'+(i+1),192,284);
-  c.font='bold 29px sans-serif';c.fillText(['FOOD & BEVERAGE','HOSPITALITY','INTERIORS','REAL ESTATE'][i],192,345,336);
-  c.shadowColor='#ff281b';c.shadowBlur=20;c.fillStyle='#ff392c';c.fillRect(146,395,92,6);
+  let img;
+  try{
+   const response=await fetch('assets/cover-'+i+'.jpg');
+   if(!response.ok)throw Error('Cover unavailable');
+   img=await createImageBitmap(await response.blob())
+  }catch{
+   img=await createImageBitmap(new Blob([slice(g.bufferViews[im.bufferView])],{type:im.mimeType}))
+  }
+  const scale=Math.max(384/img.width,576/img.height);
+  c.drawImage(img,(384-img.width*scale)/2,(576-img.height*scale)/2,img.width*scale,img.height*scale);
+  img.close();
+  const shade=c.createLinearGradient(0,370,0,576);
+  shade.addColorStop(0,'rgba(4,5,9,0)');shade.addColorStop(1,'rgba(4,5,9,.97)');
+  c.fillStyle=shade;c.fillRect(0,370,384,206);
+  c.fillStyle='#b71920';c.fillRect(0,0,102,112);
+  c.fillStyle='#fff';c.textAlign='center';c.font='bold 90px sans-serif';c.fillText(String(i+1),51,88);
+  c.textAlign='left';c.font='bold 40px sans-serif';
+  c.fillText(['FOOD & BEVERAGE','HOSPITALITY','INTERIORS','REAL ESTATE'][i],18,544,348);
   im.cover=panel.transferToImageBitmap()
- }
+ }));
  if(!gl)return software(g,ab,start,slice);
  try {
  function program(v,f){

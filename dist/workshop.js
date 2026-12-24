@@ -19,6 +19,7 @@ const shots=[
  }
  function choose(i){
   angle=(i+shots.length)%shots.length;views.selectedIndex=angle;target=pose(angle);
+  $('cameraHint').textContent=angle>=7?'Tap the photo again to open · ↺ to return':matchMedia('(pointer:coarse)').matches?'Drag to turn · Swipe to move · Tap to zoom':'Drag to look · Scroll to move · Click to zoom';
   if(eye)eye[3]+=2*Math.PI*Math.round((target[3]-eye[3])/(2*Math.PI))
  }
  shots.forEach((s,i)=>views.add(new Option(s[0],i)));choose(0);eye=target.slice();
@@ -32,7 +33,7 @@ const shots=[
   console.warn('Using the workshop render on this device.');
  }
  try{
-  worker=new Worker('studio-worker.js?v=wall3');
+  worker=new Worker('studio-worker.js?v=numbered4');
   worker.onmessage=({data})=>{
     if(data.status==='error'){console.warn(data.message);fail();return}
     if(data.status==='ready'){gpu=data.gpu;ready=true;return}
@@ -49,8 +50,6 @@ const shots=[
   target[2]=clamp(target[2]-c*forward+s*side,-7.62,9.38);
   target[1]=clamp(target[1]+up,.87,4.52)
  }
- const touch=matchMedia('(pointer:coarse)').matches;
- if(touch)$('cameraHint').textContent='Drag to turn · Swipe up to move · Tap a panel';
  $('done').onclick=()=>choose(0);
  views.onchange=()=>choose(views.selectedIndex);
  document.querySelectorAll('header a').forEach(a=>a.addEventListener('click',()=>exit(false)));
@@ -58,6 +57,7 @@ const shots=[
   if(!enabled||$('player').open||e.altKey||e.ctrlKey||e.metaKey)return;
   if(e.key==='Escape'){choose(0);return}
   const key=e.key.toLowerCase();
+  if(key==='enter'&&angle>=7&&e.target!==views&&e.target!==$('done')){const i=angle-7;exit(false);openWall(i);return}
   if('wasdqe'.includes(key)){keys[key]=1;e.preventDefault()}
   if(key==='arrowleft'||key==='arrowright'){e.preventDefault();choose(angle+(key==='arrowright'?1:-1))}
   if(/^[1-9]$/.test(key)){e.preventDefault();choose(+key-1)}
@@ -94,7 +94,10 @@ const shots=[
  hero.addEventListener('pointerup',e=>{
   if(!drag||drag.id!==e.pointerId)return;
   const i=drag.travel<9?panelAt(e):-1;drag=null;
-  if(i>=0){exit(false);openWall(i)}
+  if(i<0)return;
+  const close=angle===7+i&&Math.hypot(shown[0]-target[0],shown[1]-target[1],shown[2]-target[2])<.18;
+  if(close){exit(false);openWall(i)}
+  else choose(7+i)
  });
  hero.addEventListener('pointercancel',()=>drag=null);
  hero.addEventListener('wheel',e=>{
@@ -111,7 +114,9 @@ const shots=[
   let desired;
   if(enabled){
     shift(((keys.w||0)-(keys.s||0))*dt*3,((keys.d||0)-(keys.a||0))*dt*3,((keys.e||0)-(keys.q||0))*dt*1.9);
-    desired=target.slice();if(w/h<.94)desired[5]+=6;
+    desired=target.slice();
+    if(angle>=7)desired[5]=Math.max(47,Math.min(85,Math.atan(.36*h/w)*360/Math.PI))-Math.max(0,1.52-w/h)*36;
+    else if(w/h<.94)desired[5]+=6;
   }else{
     const depth=clamp(j-1,0,1),close=clamp(j-2,0,1);
     desired=pose(0);desired[2]-=3.89*depth+1.34*close;desired[1]+=depth*.37;
@@ -124,7 +129,7 @@ const shots=[
   for(let i=0;i<6;i++){
    const delta=desired[i]-eye[i];
    if(Math.abs(delta)<.001||reduced.matches||(!enabled&&paused)){eye[i]=desired[i]}
-   else {eye[i]+=delta*(1-Math.exp(-dt*(gpu?10:14)));moving=true}
+   else {eye[i]+=delta*(1-Math.exp(-dt*(enabled&&angle>=7?5:gpu?10:14)));moving=true}
   }
   if(busy||now-lastSent<(gpu?25:55))return;
   const hash=[w,h,...eye.map(x=>x.toFixed(gpu?4:3)),moving].join(',');

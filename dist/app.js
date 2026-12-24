@@ -97,7 +97,7 @@ const portalFX=createPortal($('portalScene'),$('portalShell'),$('portalSparks'),
 const exhibition=createExhibition(i=>jump(i+3)),header=document.querySelector('header'),bar=document.querySelector('.tour-footer');
 const labels=['Workshop','Selected work',...projectData.map(p=>p.name)],stopCount=labels.length;
 let w,h,stepHeight,mobile,inView=true,paused=reduced.matches,restore=null,active=-1;
-let roomOnly=true,unlockUntil=0;
+let entered=direct,roomOnly=true,unlockUntil=0;
 let journey=0,selected=0,px=0,py=0,mx=0,my=0,last=0,time=0;
 function resize(){
  w=hero.clientWidth;h=hero.clientHeight;mobile=w/h<.94;
@@ -108,7 +108,7 @@ new ResizeObserver(resize).observe(hero);resize();
 if(direct){journey=selected=1;window.scrollTo({top:0,behavior:'instant'})}
 function jump(i){
  if(opening||document.body.classList.contains('opening-active'))return;
- if(direct&&i<1)i=1;
+ if(entered&&i<1)i=1;
  roomOnly=false;unlockUntil=performance.now()+1000;
  if(i>stopCount){$('catalog').scrollIntoView();return}
  window.scrollTo({top:tour.offsetTop+Math.max(i-(direct?1:0),0)*stepHeight,behavior:paused?'instant':'smooth'});
@@ -191,6 +191,8 @@ function renderWorkshop(j){
 let snapTimer;
 window.addEventListener('scroll',()=>{
  clearTimeout(snapTimer);
+ const entrance=tour.offsetTop+(direct?0:stepHeight);
+ if(entered&&scrollY<entrance-1){window.scrollTo({top:entrance,behavior:'instant'});return}
  if(roomOnly&&!opening&&!hero.classList.contains('fallback')&&scrollY>tour.offsetTop+(direct?0:stepHeight)+2){window.scrollTo({top:tour.offsetTop+(direct?0:stepHeight),behavior:'instant'});return}
  if(opening||dialog.open||reduced.matches)return;
  snapTimer=setTimeout(()=>{
@@ -202,14 +204,15 @@ function tick(now){
  requestAnimationFrame(tick);
  if(document.hidden||dialog.open||now-last<1000/45)return;
  const dt=Math.min(100,now-last);last=now;
- const target=opening?0:clamp((scrollY-tour.offsetTop)/stepHeight+(direct?1:0),direct?1:0,stopCount);
+ const target=opening?0:clamp((scrollY-tour.offsetTop)/stepHeight+(direct?1:0),entered?1:0,stopCount);
  journey=paused||Math.abs(target-journey)<.001?target:lerp(journey,target,1-Math.exp(-dt/72));
- selected=Math.round(journey);$('prev').disabled=direct&&selected===1;
+ if(!opening&&journey>=.998&&target>=.998)entered=true;
+ selected=Math.round(journey);$('prev').disabled=entered&&selected===1;
  if(selected===1&&Math.abs(target-1)<.01&&Math.abs(journey-1)<.01&&performance.now()>unlockUntil)roomOnly=true;
  const section=$('about').getBoundingClientRect().top<h*.68?'#about':selected>=2?'#work':'#home';
  for(const a of header.querySelectorAll('nav a'))a.classList.toggle('active',a.hash===section);
  if(!inView||!w||!h)return;
- if(!direct)portalFX.update(clamp(journey,0,1),w,h,now*.001,paused||reduced.matches,opening,openingFinishedAt*.001);
+ if(!direct)portalFX.update(entered?1:clamp(journey,0,1),w,h,now*.001,paused||reduced.matches,opening,openingFinishedAt*.001);
  else if(direct){$("portalScene").style.display="none";$("portalScene").inert=true}
  if(opening){exhibition(w,h,0,0,0,true);return}
  if(!paused){time+=dt*.001;px=lerp(px,mx,1-Math.exp(-dt/150));py=lerp(py,my,1-Math.exp(-dt/150))}
@@ -220,8 +223,6 @@ function tick(now){
  renderWorkshop(journey);
 }
 function openPlayer(src,label,opening,button){restore=button;main.src=src;title.textContent=label;enter.textContent=opening?'Enter portfolio':'Back to workshop';dialog.showModal();main.play().catch(()=>{});sync()}
-const openOpening=e=>openPlayer('assets/ashutosh-hd.mp4','Cinematic opening',true,e.currentTarget);
-$('replay').addEventListener('click',openOpening)
 $('projectPlay').addEventListener('click',e=>{if(active<0)return;let p=projectData[active],id=currentFilm||p.id;openPlayer('assets/'+id+'.mp4',p.name+' — '+films[id].title,false,e.currentTarget)});
 document.querySelectorAll('.case').forEach(b=>b.addEventListener('click',()=>{let p=films[b.dataset.project];openPlayer('assets/'+p.id+'.mp4',p.title,false,b)}));
 $('close').addEventListener('click',()=>dialog.close());enter.addEventListener('click',()=>dialog.close());main.addEventListener('ended',()=>{if(main.src.endsWith('/ashutosh-hd.mp4'))dialog.close()});
