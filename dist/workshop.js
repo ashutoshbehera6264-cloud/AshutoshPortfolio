@@ -33,7 +33,7 @@ const shots=[
   console.warn('Using the workshop render on this device.');
  }
  try{
-  worker=new Worker('studio-worker.js?v=shafts2');
+  worker=new Worker('studio-worker.js?v=storm1');
   worker.onmessage=({data})=>{
     if(data.status==='error'){console.warn(data.message);fail();return}
     if(data.status==='ready'){gpu=data.gpu;ready=true;return}
@@ -132,9 +132,21 @@ const shots=[
    else {eye[i]+=delta*(1-Math.exp(-dt*(enabled&&angle>=7?5:gpu?10:14)));moving=true}
   }
   if(busy||now-lastSent<(gpu?25:55))return;
-  const hash=[w,h,...eye.map(x=>x.toFixed(gpu?4:3)),moving].join(',');
+  // Four widely spaced, single-pulse strikes. Idle between events.
+  const time=now/1000%26;
+  let flash=0,strike=0;
+  if(!paused&&!reduced.matches&&j>.85){
+   for(const [i,start] of [2,8.6,14,21.8].entries()){
+    const t=time-start;
+    if(t>=0&&t<1.65){
+     strike=i;
+     flash=Math.round(24*Math.min(1,t/.16)*Math.exp(-Math.max(0,t-.16)*3.25))/24
+    }
+   }
+  }
+  const hash=[w,h,flash,...eye.map(x=>x.toFixed(gpu?4:3)),moving].join(',');
   if(hash===old)return;
   old=hash;busy=true;lastSent=now;
-  sent=eye.slice();worker.postMessage({w,h,eye,moving,dpr:devicePixelRatio||1});
+  sent=eye.slice();worker.postMessage({w,h,eye,moving,flash,strike,dpr:devicePixelRatio||1});
  };
 }

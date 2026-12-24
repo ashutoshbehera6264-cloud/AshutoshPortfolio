@@ -40,6 +40,75 @@ function shaftHaze(X,Y,Z,dx,dy,dz,depth,beam){
  const profile=(1-d)*(1-d)*(.65+.35/(1+15*d));
  return strength*visible*profile*clamp(h*6,0,1)*clamp((4.85-h)*.75,0,1)/(1+.53*h)
 }
+// Project a storm beyond the glazing. Both mirror passes use the same exposure.
+let flash=0,strike=0,skyBase,skyBolt,skyIndex=-1;
+const stormW=2560,stormH=800;
+function weatherLayer(index){
+ const w=stormW,h=stormH,sea=348;
+ const layer=new OffscreenCanvas(w,h),c=layer.getContext('2d');
+ let seed=12345+index*741;
+ const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+ const x=[1760,1330,1040,1890][index];
+ if(index<0){
+  const bg=c.createLinearGradient(0,0,0,sea);
+  bg.addColorStop(0,'#050917');bg.addColorStop(.64,'#182237');bg.addColorStop(1,'#586780');
+  c.fillStyle=bg;c.fillRect(0,0,w,sea)
+ }else{
+  c.fillStyle='black';c.fillRect(0,0,w,h);
+  const glow=c.createRadialGradient(x,220,0,x,220,550);
+  glow.addColorStop(0,'#b3cbff');glow.addColorStop(.35,'#506fac');glow.addColorStop(1,'#10172c');
+  c.fillStyle=glow;c.fillRect(0,0,w,sea)
+ }
+ // Layered, uneven storm clouds.
+ for(let size=128;size>=2;size/=2){
+  const noise=new OffscreenCanvas(Math.ceil(w/size),Math.ceil(sea/size*2));
+  const brush=noise.getContext('2d');
+  for(let y=0;y<noise.height;y++)for(let u=0;u<noise.width;u++){
+   brush.fillStyle='rgba(2,6,18,'+rnd()*.43+')';brush.fillRect(u,y,1,1)
+  }
+  c.drawImage(noise,0,0,w,sea)
+ }
+ if(index>=0){
+  function fork(a,b,endX,endY,weight){
+   const pts=[[a,b]];
+   function split(x1,y1,x2,y2,scale){
+    if(scale<2){pts.push([x2,y2]);return}
+    const mx=(x1+x2)/2+(rnd()-.5)*scale*.73,my=(y1+y2)/2+(rnd()-.5)*scale*.28;
+    split(x1,y1,mx,my,scale*.56);split(mx,my,x2,y2,scale*.56)
+   }
+   split(a,b,endX,endY,endY-b);
+   if(weight>1)for(let j=0;j<9;j++){
+    const [u,v]=pts[Math.floor((.18+.66*rnd())*pts.length)];
+    fork(u,v,u+(rnd()-.5)*174,Math.min(sea,v+22+rnd()*64),.62)
+   }
+   c.beginPath();c.moveTo(a,b);for(const pt of pts)c.lineTo(...pt);
+   c.lineJoin='round';
+   for(const [width,color] of [[12,'#4f70ff24'],[4,'#8bcaff66'],[1,'#ffffff']]){
+    c.lineWidth=width*weight;c.strokeStyle=color;c.stroke()
+   }
+  }
+  fork(x+95,30,x,sea,1.7)
+ }
+ // Broken vertical reflections in the sea.
+ const source=new OffscreenCanvas(w,sea);source.getContext("2d").drawImage(layer,0,0);
+ for(let j=0;j<h-sea;j++){
+  const jitter=(rnd()-.5)*(9+j*.72);
+  c.drawImage(source,0,Math.max(0,sea-1-j*.79),w,1,jitter,sea+j,w,1);
+  c.fillStyle='rgba(0,4,12,'+(.34+rnd()*.44)+')';c.fillRect(0,sea+j,w,1)
+ }
+ for(let i=0;i<7000;i++){
+  const u=rnd()*w,v=sea+rnd()*(h-sea);
+  c.fillStyle=index<0?'#92b6df20':'rgba(159,201,255,'+(.68*rnd()*Math.exp(-Math.abs(u-x)/68))+')';
+  c.fillRect(u,v,1+rnd()*16,1)
+ }
+ return layer
+}
+function refreshSky(){
+ if(!skyBase)skyBase=weatherLayer(-1);
+ if(skyIndex===strike)return false;
+ skyIndex=strike;skyBolt=weatherLayer(strike);return true
+}
+
 function startLoop(render){paint=render;postMessage({status:'ready',gpu:!!gl})}
 self.onmessage=async ({data})=>{
  try{
@@ -48,7 +117,7 @@ self.onmessage=async ({data})=>{
    gl=canvas.getContext('webgl2',{antialias:true,alpha:false});
    await init();return
   }
-  eye=data.eye;need=data.moving;innerWidth=data.w;innerHeight=data.h;devicePixelRatio=data.dpr;
+  flash=data.flash||0;if(flash)strike=data.strike;eye=data.eye;need=data.moving;innerWidth=data.w;innerHeight=data.h;devicePixelRatio=data.dpr;
   paint();
   const frame=canvas.transferToImageBitmap();
   postMessage({frame},[frame]);
@@ -114,6 +183,7 @@ async function software(g,ab,start,slice){
  draws.sort((a,b)=>+a.floor- +b.floor);
  const mirror=new OffscreenCanvas(1,1),mirror2=new OffscreenCanvas(1,1);
  const mc=mirror.getContext('2d'),mm=mirror2.getContext('2d',{willReadFrequently:true});
+ let baseSky,boltSky;
  let reflected,fw,fh,active,sign;
  let W,H,frame,buf,zbuf,focal,zNear=.058;
  function tri(ax,ay,az,bx,by,bz,cx,cy,cz,color,texture,uv,ia,ib,ic,floor){
@@ -187,6 +257,10 @@ async function software(g,ab,start,slice){
       const edge=1-Math.abs(dot*dist*.5),lamp=Math.max(0,.998-22*((ry-.8)**2+(rz+.55)**2));
       h=(.16+.84*ao[(i/3)*4+3]/255)*grain*(32+54*ry+165*sky+205*lamp+140*edge**4+36*Math.cos(21*rx+4*ry)*Math.max(0,ry))*Math.min(1,.37+base[i]*.007)
     }
+    if(flash&&!em){
+     const strength=flash*clamp((11-pos[i])/18,.1,1)*(.35+.85*Math.max(0,-n[i])+.55*Math.max(0,n[i+1]));
+     h+=strength*(45+metal*24)
+    }
     color[i]=Math.max(0,base[i]+h*.89);color[i+1]=Math.max(0,base[i+1]+h*.96);color[i+2]=Math.max(0,base[i+2]+h*1.09)
    }
    let img=tex<6?textures[tex]:null;
@@ -210,6 +284,21 @@ async function software(g,ab,start,slice){
    }
   }
 
+  // Intersect sight lines with the sky plane only beyond the glass.
+  const sky=baseSky,bolt=boltSky;
+  for(let y=0;y<H;y++){
+   const v=(H*.5-y)/focal,forward=cp-v*sp,dy=(sp+v*cp)*sign;
+   for(let x=0;x<W;x++){
+    const u=(x-W*.5)/focal,dx=u*ct+forward*st;
+    if(dx>=0)continue;
+    const depth=(-13-X)/dx,i=y*W+x;
+    if(zbuf[i]*depth>1)continue;
+    const z=Z+depth*(u*st-forward*ct),height=Y*sign+depth*dy;
+    const id=(clamp(1280-40*z,0,2559)|0)+(clamp(400-40*height,0,799)|0)*2560;
+    const a=sky[id],b=bolt[id];
+    buf[i]=pack((a&255)+(b&255)*flash,((a>>8)&255)+((b>>8)&255)*flash,((a>>16)&255)+((b>>16)&255)*flash)
+   }
+  }
   if(inverse){
    fw=mirror.width=mirror2.width=W;fh=mirror.height=mirror2.height=H;mc.putImageData(frame,0,0);
    mm.filter='blur(3px)';mm.drawImage(mirror,0,0);reflected=mm.getImageData(0,0,W,H).data;
@@ -241,7 +330,12 @@ async function software(g,ab,start,slice){
  }
  let old='';
  function draw(){
-  if(!need&&old!==eye.join()+innerWidth+innerHeight){old=eye.join()+innerWidth+innerHeight;pass(true)}
+  if(refreshSky()||!baseSky){
+   const pixels=c=>new Uint32Array(c.getContext('2d').getImageData(0,0,stormW,stormH).data.buffer);
+   baseSky??=pixels(skyBase);boltSky=pixels(skyBolt)
+  }
+  const key=eye.join()+':'+innerWidth+':'+innerHeight+':'+flash;
+  if(!need&&old!==key){old=key;pass(true)}
   pass(false)
 
  }
@@ -335,7 +429,7 @@ async function init(){
  }`,`
  in vec3 p,n;in vec2 uv;in vec4 illum;
  uniform vec3 eye,col,emit;
- uniform float metal,rough,mirror;
+ uniform float metal,rough,mirror,flash;
  uniform int mode;
  uniform sampler2D poster,reflection,normalMap,roughMap;uniform vec2 res;
  out vec4 frag;
@@ -385,6 +479,10 @@ async function init(){
    return pow(clamp(v,0.,1.),vec3(.454545));
  }
  void main(){
+  if(mode==5){
+   vec2 skyUV=vec2(.5-p.z/64.,.5-p.y/20.);
+   frag=vec4(texture(poster,skyUV).rgb+flash*texture(normalMap,skyUV).rgb,1.);return;
+  }
   if(mirror<0.&&p.y<.01)discard;
   if(mode==2){frag=vec4(texture(poster,uv).rgb,1.);return;}
   if(mode==3){frag=vec4(vec3(.14,.195,.245)+haze(),1.);return;}
@@ -440,7 +538,12 @@ async function init(){
   lit+=vec3(.27,.13,.13)*centerlight;
   vec3 beams=vec3(0.);
   ${pools.map(([x,z,a,b,w,h,i])=>'beams+=downlight(vec2('+x+','+z+'),vec2('+a+','+b+'),vec2('+w+','+h+'),'+i.toFixed(2)+',N,V,r,body,spec);').join('\n  ')}
-  vec3 rgb=filmic((.245*lit+beams*(.27+1.02*falloff))*1.19);
+  vec3 windowDir=normalize(vec3(-13.,4.,0.)-p);
+  float reach=clamp((11.-p.x)/18.,.09,1.);
+  float sheen=pow(max(0.,dot(D,windowDir)),9.);
+  vec3 spill=flash*reach*vec3(.38,.58,1.)*(.16+.84*falloff)*
+   (body*(.14+.82*max(0.,dot(N,windowDir)))+F*(sky*.7+sheen*1.25)+.028);
+  vec3 rgb=filmic((.245*lit+spill+beams*(.27+1.02*falloff))*1.19);
   if(length(emit)>.01)rgb=pow(emit,vec3(.46))*1.29;
   frag=vec4(rgb+haze()*(1.-rgb),1.);
  }
@@ -476,6 +579,11 @@ async function init(){
   let mode=m.name==='Polished terrazzo'?1:m.name==='Ocean'?3:pm.metallicRoughnessTexture?4:t?2:0;
   draws.push({vao,a,m,pm,t,mode});
  }
+ const skyVAO=gl.createVertexArray(),night=gl.createTexture(),bolt=gl.createTexture();
+ gl.bindVertexArray(skyVAO);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+ gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-13,-20,-70,-13,20,-70,-13,-20,70,-13,20,70]),gl.STATIC_DRAW);
+ gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+ refreshSky();tex(night,skyBase);tex(bolt,skyBolt);
  const fb=gl.createFramebuffer(),mirror=gl.createTexture(),depth=gl.createRenderbuffer();
  let W,H;
  function resize(){
@@ -487,16 +595,21 @@ async function init(){
  gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
  gl.uniform2f(u('res'),W,H)
  }
- gl.enable(gl.DEPTH_TEST);gl.clearColor(.771,.852,.939,1);
+ gl.enable(gl.DEPTH_TEST);gl.clearColor(.03,.045,.08,1);
  function draw(){
  if(W===undefined||W!==Math.round(innerWidth*Math.min(1.6,devicePixelRatio,1850/Math.max(innerWidth,innerHeight)))||H!==Math.round(innerHeight*Math.min(1.6,devicePixelRatio,1850/Math.max(innerWidth,innerHeight))))resize();
  let [x,y,z,t,p,f]=eye,sy=Math.sin(t),cy=Math.cos(t),sp=Math.sin(p),cp=Math.cos(p);
  gl.uniform3f(u('eye'),x,y,z);gl.uniform3f(u('F'),sy*cp,sp,-cy*cp);gl.uniform3f(u('U'),-sy*sp,cp,cy*sp);gl.uniform3f(u('R'),cy,0,sy);
  let lens=1/Math.tan(Math.min(91,f+Math.max(0,1.52-W/H)*36)*Math.PI/360);gl.uniform2f(u('lens'),lens*H/W,lens);
+ if(refreshSky())tex(bolt,skyBolt);
+ gl.uniform1f(u('flash'),flash);
  for(let sign of [-1,1]){
  gl.uniform1f(u('mirror'),sign);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,sign===1?mirror:images[0]);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,images[0]);
  gl.bindFramebuffer(gl.FRAMEBUFFER,sign===1?null:fb);gl.viewport(0,0,sign===1?W:W>>1,sign===1?H:H>>1);
  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.uniform1i(u('mode'),5);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,night);
+ gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,bolt);
+ gl.bindVertexArray(skyVAO);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
  for(const {vao,a,m,pm,t,mode} of draws){
    if(mode===1&&sign===-1)continue;
    gl.uniform3fv(u('col'),(pm.baseColorFactor||[1,1,1,1]).slice(0,3));gl.uniform3fv(u('emit'),m.emissiveFactor||[0,0,0]);
