@@ -7,7 +7,7 @@ const shots=[
  ['Edit console',-4.685,1.86,5.6,-4.685,1.68,2.85,44],
  ['Robotics',6.49,2.12,3,3.96,1.94,.43,62],
  ['Reverse angle',1,2.66,-7.65,0,1.8,2.4,54],
- ...['Food & Beverage','Hospitality','Interiors','Real Estate'].map((name,i)=>{const x=[-5.58,-3.06,3.06,5.58][i];return [name,x,2.2,-4.63,x,2.12,-8.45,61]})
+ ...['Food & Beverage','Hospitality','Interiors','Real Estate'].map((name,i)=>{const x=[-5.58,-3.06,3.06,5.58][i];return [name,x,2.32,-4.01,x,2.32,-8.358,47]})
 ];
  const $=id=>document.getElementById(id),clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
  const canvas=$('roomMesh'),ctx=canvas.getContext('2d',{alpha:false}),hero=document.querySelector('.hero'),bar=$('cameraBar'),views=$('views');
@@ -115,7 +115,7 @@ const shots=[
   if(enabled){
     shift(((keys.w||0)-(keys.s||0))*dt*3,((keys.d||0)-(keys.a||0))*dt*3,((keys.e||0)-(keys.q||0))*dt*1.9);
     desired=target.slice();
-    if(angle>=7)desired[5]=Math.max(47,Math.min(85,Math.atan(.36*h/w)*360/Math.PI))-Math.max(0,1.52-w/h)*36;
+    if(angle>=7)desired[5]=Math.max(47,Math.min(85,Math.atan(.30*h/w)*360/Math.PI))-Math.max(0,1.52-w/h)*36;
     else if(w/h<.94)desired[5]+=6;
   }else{
     const depth=clamp(j-1,0,1),close=clamp(j-2,0,1);
