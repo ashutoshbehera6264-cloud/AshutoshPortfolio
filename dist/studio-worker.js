@@ -41,7 +41,7 @@ function shaftHaze(X,Y,Z,dx,dy,dz,depth,beam){
  return strength*visible*profile*clamp(h*6,0,1)*clamp((4.85-h)*.75,0,1)/(1+.53*h)
 }
 // Project a storm beyond the glazing. Both mirror passes use the same exposure.
-let flash=0,strike=0,skyBase,skyBolt,skyIndex=-1;
+let strikes,flash=0,strike=0,skyBase,skyBolt,skyIndex=-1;
 const stormW=2560,stormH=800;
 function weatherLayer(index){
  const w=stormW,h=stormH,sea=348;
@@ -68,7 +68,14 @@ function weatherLayer(index){
   }
   c.drawImage(noise,0,0,w,sea)
  }
- if(index>=0){
+ if(index>=0&&strikes){
+  // Align the foot of each bolt with its reflection at the horizon.
+  c.save();
+  c.globalCompositeOperation='lighter';
+  c.drawImage(strikes,index%2*640,(index>>1)*360,640,360,
+   x-[300,230,455,330][index],-22,640,390);
+  c.restore()
+ }else if(index>=0){
   function fork(a,b,endX,endY,weight){
    const pts=[[a,b]];
    function split(x1,y1,x2,y2,scale){
@@ -209,7 +216,7 @@ async function software(g,ab,start,slice){
     }else{
      let A=ia*3,B=ib*3,C=ic*3,l=v*az/z,m=u*bz/z,k=1-l-m;
      let R=l*color[A]+m*color[B]+k*color[C],G=l*color[A+1]+m*color[B+1]+k*color[C+1],D=l*color[A+2]+m*color[B+2]+k*color[C+2];
-     if(active.map&&!need){
+     if(active.map){
       let P=active.pos,n=active.n,X=P[A]*l+P[B]*m+P[C]*k,Y=P[A+1]*l+P[B+1]*m+P[C+1]*k,Z=P[A+2]*l+P[B+2]*m+P[C+2]*k;
       let scale=floor?152:227,U=Math.abs(n[A])>.73?Z:X,T=Math.abs(n[A+1])>.73?Z:Y;
       let lum=active.map[(((U*scale|0)&511)+((T*scale|0)&511)*512)*4];
@@ -233,7 +240,7 @@ async function software(g,ab,start,slice){
  }
  function pass(inverse){
   sign=inverse?-1:1;
-  const f=Math.min(inverse?595:need?900:1792,Math.max(innerWidth,innerHeight)*Math.max(1.4,devicePixelRatio))/Math.max(innerWidth,innerHeight);
+  const f=Math.min(inverse?(need?350:595):need?820:1792,Math.max(innerWidth,innerHeight)*Math.max(1.4,devicePixelRatio))/Math.max(innerWidth,innerHeight);
   if(inverse||W!==Math.round(innerWidth*f)||H!==Math.round(innerHeight*f)){
     W=Math.round(innerWidth*f);H=Math.round(innerHeight*f);if(!inverse){canvas.width=W;canvas.height=H}
     frame=out.createImageData(W,H);buf=new Uint32Array(frame.data.buffer);zbuf=new Float32Array(W*H)
@@ -250,7 +257,7 @@ async function software(g,ab,start,slice){
     let x=pos[i]-X,y=sign*pos[i+1]-Y,z=pos[i+2]-Z,v=x*st-z*ct;
     q[i]=(ct*x+st*z)*focal;q[i+1]=(sp*v-cp*y)*focal;q[i+2]=cp*v+sp*y;
     let h=0;
-    if(!need&&!em&&metal>.05&&q[i+2]>0){
+    if(!em&&metal>.05&&q[i+2]>0){
       const nx=n[i],ny=n[i+1]*sign,nz=n[i+2],dist=1/Math.sqrt(x*x+y*y+z*z+.00001),dot=(nx*x+ny*y+nz*z)*2;
       const rx=(x-dot*nx)*dist,ry=(y-dot*ny)*dist,rz=(z-dot*nz)*dist;
       const sky=clamp((-rx-.42)*2.7,0,1)*clamp(1.3-Math.abs(ry-.05)*3.6,0,1);
@@ -324,7 +331,7 @@ async function software(g,ab,start,slice){
    }
   }
   out.putImageData(frame,0,0)
-  if(!need){
+  {
    out.save();out.globalCompositeOperation='screen';out.globalAlpha=.24;out.filter='brightness(65%) contrast(205%) blur(10px)';out.drawImage(canvas,0,0);out.restore();
   }
  }
@@ -334,8 +341,8 @@ async function software(g,ab,start,slice){
    const pixels=c=>new Uint32Array(c.getContext('2d').getImageData(0,0,stormW,stormH).data.buffer);
    baseSky??=pixels(skyBase);boltSky=pixels(skyBolt)
   }
-  const key=eye.join()+':'+innerWidth+':'+innerHeight+':'+flash;
-  if(!need&&old!==key){old=key;pass(true)}
+  const key=eye.join()+':'+innerWidth+':'+innerHeight+':'+flash+':'+strike+':'+need;
+  if(old!==key){old=key;pass(true)}
   pass(false)
 
  }
@@ -373,6 +380,8 @@ async function composeDesk(g,ab,start,slice){
 }
 
 async function init(){
+ const plates=fetch('assets/strikes.jpg').then(r=>r.blob()).then(b=>createImageBitmap(b)).catch(()=>null);
+
 
  
  const parts=await Promise.all([0,1,2].map(async i=>{
@@ -380,6 +389,7 @@ async function init(){
   if(!r.ok)throw Error('Workshop asset '+r.status);
   return await r.arrayBuffer()
  }));
+ strikes=await plates;
  const zipped=new Blob(parts);
  const ab=await new Response(zipped.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
  const jlen=new DataView(ab).getUint32(12,true),g=JSON.parse(new TextDecoder().decode(new Uint8Array(ab,20,jlen))),start=28+jlen;

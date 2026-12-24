@@ -12,6 +12,7 @@ const shots=[
  const $=id=>document.getElementById(id),clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
  const canvas=$('roomMesh'),ctx=canvas.getContext('2d',{alpha:false}),hero=document.querySelector('.hero'),bar=$('cameraBar'),views=$('views');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ let stormTime=0,stormTick=0;
  let worker,busy=false,gpu=false,ready=false,enabled=false,angle=0,target,eye,keys={},old='',drag=null,previous=0,lastSent=0,sent=null,shown=null;
  function pose(index){
   const [name,x,y,z,X,Y,Z,f]=shots[index];
@@ -33,7 +34,7 @@ const shots=[
   console.warn('Using the workshop render on this device.');
  }
  try{
-  worker=new Worker('studio-worker.js?v=storm1');
+  worker=new Worker('studio-worker.js?v=storm2');
   worker.onmessage=({data})=>{
     if(data.status==='error'){console.warn(data.message);fail();return}
     if(data.status==='ready'){gpu=data.gpu;ready=true;return}
@@ -133,9 +134,13 @@ const shots=[
   }
   if(busy||now-lastSent<(gpu?25:55))return;
   // Four widely spaced, single-pulse strikes. Idle between events.
-  const time=now/1000%26;
+  // Limit time jumps on slow renders so camera motion cannot skip a strike.
+  const animateStorm=!paused&&!reduced.matches&&j>.05;
+  if(animateStorm&&stormTick)stormTime=(stormTime+Math.min(.12,(now-stormTick)/1000))%26;
+  stormTick=animateStorm?now:0;
+  const time=stormTime;
   let flash=0,strike=0;
-  if(!paused&&!reduced.matches&&j>.85){
+  if(animateStorm){
    for(const [i,start] of [2,8.6,14,21.8].entries()){
     const t=time-start;
     if(t>=0&&t<1.65){
@@ -144,7 +149,7 @@ const shots=[
     }
    }
   }
-  const hash=[w,h,flash,...eye.map(x=>x.toFixed(gpu?4:3)),moving].join(',');
+  const hash=[w,h,flash,strike,...eye.map(x=>x.toFixed(gpu?4:3)),moving].join(',');
   if(hash===old)return;
   old=hash;busy=true;lastSent=now;
   sent=eye.slice();worker.postMessage({w,h,eye,moving,flash,strike,dpr:devicePixelRatio||1});
