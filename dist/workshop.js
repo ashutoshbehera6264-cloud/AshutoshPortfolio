@@ -12,6 +12,7 @@ const shots=[
  const $=id=>document.getElementById(id),clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
  const canvas=$('roomMesh'),ctx=canvas.getContext('2d',{alpha:false}),hero=document.querySelector('.hero'),bar=$('cameraBar'),views=$('views');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ let power=0,powerTick=0;
  let stormTime=0,stormTick=0;
  let worker,busy=false,gpu=false,ready=false,enabled=false,angle=0,target,eye,keys={},old='',drag=null,previous=0,lastSent=0,sent=null,shown=null;
  function pose(index){
@@ -34,7 +35,7 @@ const shots=[
   console.warn('Using the workshop render on this device.');
  }
  try{
-  worker=new Worker('studio-worker.js?v=storm2');
+  worker=new Worker('studio-worker.js?v=entry1');
   worker.onmessage=({data})=>{
     if(data.status==='error'){console.warn(data.message);fail();return}
     if(data.status==='ready'){gpu=data.gpu;ready=true;return}
@@ -133,6 +134,13 @@ const shots=[
    else {eye[i]+=delta*(1-Math.exp(-dt*(enabled&&angle>=7?5:gpu?10:14)));moving=true}
   }
   if(busy||now-lastSent<(gpu?25:55))return;
+  // Latch on entry. Cap elapsed time so slow renders still show each cue.
+  if(j>=.82||powerTick){
+   if(paused||reduced.matches||j>1.35)power=8;
+   else if(powerTick)power=Math.min(8,power+Math.min(175,now-powerTick)/480);
+   powerTick=now;
+  }
+  const cue=Math.round(power*24)/24;
   // Four widely spaced, single-pulse strikes. Idle between events.
   // Limit time jumps on slow renders so camera motion cannot skip a strike.
   const animateStorm=!paused&&!reduced.matches&&j>.05;
@@ -149,9 +157,9 @@ const shots=[
     }
    }
   }
-  const hash=[w,h,flash,strike,...eye.map(x=>x.toFixed(gpu?4:3)),moving].join(',');
+  const hash=[w,h,cue,flash,strike,...eye.map(x=>x.toFixed(gpu?4:3)),moving].join(',');
   if(hash===old)return;
   old=hash;busy=true;lastSent=now;
-  sent=eye.slice();worker.postMessage({w,h,eye,moving,flash,strike,dpr:devicePixelRatio||1});
+  sent=eye.slice();worker.postMessage({w,h,eye,moving,cue,flash,strike,dpr:devicePixelRatio||1});
  };
 }

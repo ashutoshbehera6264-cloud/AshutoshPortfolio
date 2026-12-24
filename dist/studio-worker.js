@@ -10,6 +10,20 @@ const pools=[
  [0,0,0,0,2.95,2.95,1.1],
  [5.2,0,4.1,.39,2.65,1.95,1.08]
 ];
+// Center, desk, near camera, far camera, four panels. Robot shares far camera.
+const lights=new Float32Array(8).fill(1),channels=[1,2,3,0,3];
+const nominal=pools.map(b=>b[6]);
+function setPower(cue){
+ for(let i=0;i<8;i++){
+  const t=clamp((cue-i)*1.6,0,1);
+  lights[i]=t*t*(3-2*t)
+ }
+ pools.forEach((b,i)=>b[6]=nominal[i]*lights[channels[i]])
+}
+function zone(x,z){
+ if(z < -7 && Math.abs(x)>1.7)return x<0?(x<-4.32?4:5):(x<4.32?6:7);
+ return x < -2.6?1:x>2.6?(z>2?2:3):0
+}
 function poolAt(x,y,z){
  if(y>=4.85)return 0;
  const t=(4.85-y)/3.75,spread=.42+.58*t;
@@ -124,6 +138,7 @@ self.onmessage=async ({data})=>{
    gl=canvas.getContext('webgl2',{antialias:true,alpha:false});
    await init();return
   }
+  setPower(data.cue??8);
   flash=data.flash||0;if(flash)strike=data.strike;eye=data.eye;need=data.moving;innerWidth=data.w;innerHeight=data.h;devicePixelRatio=data.dpr;
   paint();
   const frame=canvas.transferToImageBitmap();
@@ -212,7 +227,9 @@ async function software(g,ab,start,slice){
     if(texture){
      let tx=(v*az*uv[ia*2]+u*bz*uv[ib*2]+w*cz*uv[ic*2])/z;
      let ty=(v*az*uv[ia*2+1]+u*bz*uv[ib*2+1]+w*cz*uv[ic*2+1])/z;
-     buf[i]=texture.data[(tx*(texture.w-1)|0)+(ty*(texture.h-1)|0)*texture.w]
+     const pixel=texture.data[(tx*(texture.w-1)|0)+(ty*(texture.h-1)|0)*texture.w];
+     const gain=lights[active.tex<4?4+active.tex:1];
+     buf[i]=gain===1?pixel:pack(5+(pixel&255)*gain,6+((pixel>>8)&255)*gain,9+((pixel>>16)&255)*gain)
     }else{
      let A=ia*3,B=ib*3,C=ic*3,l=v*az/z,m=u*bz/z,k=1-l-m;
      let R=l*color[A]+m*color[B]+k*color[C],G=l*color[A+1]+m*color[B+1]+k*color[C+1],D=l*color[A+2]+m*color[B+2]+k*color[C+2];
@@ -264,11 +281,14 @@ async function software(g,ab,start,slice){
       const edge=1-Math.abs(dot*dist*.5),lamp=Math.max(0,.998-22*((ry-.8)**2+(rz+.55)**2));
       h=(.16+.84*ao[(i/3)*4+3]/255)*grain*(32+54*ry+165*sky+205*lamp+140*edge**4+36*Math.cos(21*rx+4*ry)*Math.max(0,ry))*Math.min(1,.37+base[i]*.007)
     }
+    const on=lights[zone(pos[i],pos[i+2])];
+    const gain=em?on:floor?(.78+.22*lights[0]):(.48+.52*on);
+    h*=.55+.45*on;
     if(flash&&!em){
      const strength=flash*clamp((11-pos[i])/18,.1,1)*(.35+.85*Math.max(0,-n[i])+.55*Math.max(0,n[i+1]));
      h+=strength*(45+metal*24)
     }
-    color[i]=Math.max(0,base[i]+h*.89);color[i+1]=Math.max(0,base[i+1]+h*.96);color[i+2]=Math.max(0,base[i+2]+h*1.09)
+    color[i]=Math.max(0,base[i]*gain+h*.89);color[i+1]=Math.max(0,base[i+1]*gain+h*.96);color[i+2]=Math.max(0,base[i+2]*gain+h*1.09)
    }
    let img=tex<6?textures[tex]:null;
    for(let j=0;j<ix.length;j+=3){
@@ -341,7 +361,7 @@ async function software(g,ab,start,slice){
    const pixels=c=>new Uint32Array(c.getContext('2d').getImageData(0,0,stormW,stormH).data.buffer);
    baseSky??=pixels(skyBase);boltSky=pixels(skyBolt)
   }
-  const key=eye.join()+':'+innerWidth+':'+innerHeight+':'+flash+':'+strike+':'+need;
+  const key=eye.join()+':'+innerWidth+':'+innerHeight+':'+lights.join()+':'+flash+':'+strike+':'+need;
   if(old!==key){old=key;pass(true)}
   pass(false)
 
@@ -441,6 +461,11 @@ async function init(){
  uniform vec3 eye,col,emit;
  uniform float metal,rough,mirror,flash;
  uniform int mode;
+ uniform float cueLevel[8],screenGain;
+ float zonePower(){
+  if(p.z < -7. && abs(p.x)>1.7)return p.x<0.?(p.x< -4.32?cueLevel[4]:cueLevel[5]):(p.x<4.32?cueLevel[6]:cueLevel[7]);
+  return p.x< -2.6?cueLevel[1]:p.x>2.6?(p.z>2.?cueLevel[2]:cueLevel[3]):cueLevel[0];
+ }
  uniform sampler2D poster,reflection,normalMap,roughMap;uniform vec2 res;
  out vec4 frag;
  float spike(float d,float x){return 1./(1.+d*d*x);}
@@ -469,7 +494,7 @@ async function init(){
    if(mirror<0.)return vec3(0.);
    float depth=length(p-eye);
    vec3 ray=(p-eye)/max(depth,.001),sum=vec3(0.);
-   ${pools.map(([x,z,a,b,w,h,i])=>'sum+=shaft(vec2('+x+','+z+'),vec2('+a+','+b+'),vec2('+w+','+h+'),'+i.toFixed(2)+',ray,depth);').join('\n   ')}
+   ${pools.map(([x,z,a,b,w,h,i],k)=>'sum+=cueLevel['+channels[k]+']*shaft(vec2('+x+','+z+'),vec2('+a+','+b+'),vec2('+w+','+h+'),'+i.toFixed(2)+',ray,depth);').join('\n   ')}
    return sum;
  }
  // Elliptical beams widen from the actual ceiling fixtures.
@@ -494,7 +519,7 @@ async function init(){
    frag=vec4(texture(poster,skyUV).rgb+flash*texture(normalMap,skyUV).rgb,1.);return;
   }
   if(mirror<0.&&p.y<.01)discard;
-  if(mode==2){frag=vec4(texture(poster,uv).rgb,1.);return;}
+  if(mode==2){frag=vec4(mix(vec3(.02,.024,.035),texture(poster,uv).rgb,screenGain),1.);return;}
   if(mode==3){frag=vec4(vec3(.14,.195,.245)+haze(),1.);return;}
   vec3 N=normalize(n),V=normalize(eye*vec3(1.,mirror,1.)-p);
   if(dot(N,V)<0.)N=-N;
@@ -542,19 +567,19 @@ async function init(){
     vec3 refl=textureLod(reflection,clamp(coord+N.xz*.035,.012,.988),1.15+5.55*r).rgb;
     lit=lit*(.7-.16*pow(1.-nov,3.))+refl*refl*(.135+.265*pow(1.-nov,2.))*ao;
   }
-  lit+=vec3(.6,.022,.01)*exp(-6.*abs(radius-2.87)-5.*abs(p.y-.21));
-  lit+=vec3(.32,.017,.01)*exp(-2.2*radius-2.8*abs(p.y-.6));
+  lit+=cueLevel[0]*vec3(.6,.022,.01)*exp(-6.*abs(radius-2.87)-5.*abs(p.y-.21));
+  lit+=cueLevel[0]*vec3(.32,.017,.01)*exp(-2.2*radius-2.8*abs(p.y-.6));
   float centerlight=exp(-3.5*abs(radius-1.1)-5.6*abs(p.y-.54));
-  lit+=vec3(.27,.13,.13)*centerlight;
+  lit+=cueLevel[0]*vec3(.27,.13,.13)*centerlight;
   vec3 beams=vec3(0.);
-  ${pools.map(([x,z,a,b,w,h,i])=>'beams+=downlight(vec2('+x+','+z+'),vec2('+a+','+b+'),vec2('+w+','+h+'),'+i.toFixed(2)+',N,V,r,body,spec);').join('\n  ')}
+  ${pools.map(([x,z,a,b,w,h,i],k)=>'beams+=cueLevel['+channels[k]+']*downlight(vec2('+x+','+z+'),vec2('+a+','+b+'),vec2('+w+','+h+'),'+i.toFixed(2)+',N,V,r,body,spec);').join('\n  ')}
   vec3 windowDir=normalize(vec3(-13.,4.,0.)-p);
   float reach=clamp((11.-p.x)/18.,.09,1.);
   float sheen=pow(max(0.,dot(D,windowDir)),9.);
   vec3 spill=flash*reach*vec3(.38,.58,1.)*(.16+.84*falloff)*
    (body*(.14+.82*max(0.,dot(N,windowDir)))+F*(sky*.7+sheen*1.25)+.028);
-  vec3 rgb=filmic((.245*lit+spill+beams*(.27+1.02*falloff))*1.19);
-  if(length(emit)>.01)rgb=pow(emit,vec3(.46))*1.29;
+  vec3 rgb=filmic(((.145+.1*cueLevel[0])*lit+spill+beams*(.27+1.02*falloff))*1.19);
+  if(length(emit)>.01)rgb=pow(emit,vec3(.46))*1.29*zonePower();
   frag=vec4(rgb+haze()*(1.-rgb),1.);
  }
 `);
@@ -612,6 +637,7 @@ async function init(){
  gl.uniform3f(u('eye'),x,y,z);gl.uniform3f(u('F'),sy*cp,sp,-cy*cp);gl.uniform3f(u('U'),-sy*sp,cp,cy*sp);gl.uniform3f(u('R'),cy,0,sy);
  let lens=1/Math.tan(Math.min(91,f+Math.max(0,1.52-W/H)*36)*Math.PI/360);gl.uniform2f(u('lens'),lens*H/W,lens);
  if(refreshSky())tex(bolt,skyBolt);
+ gl.uniform1fv(u('cueLevel[0]'),lights);
  gl.uniform1f(u('flash'),flash);
  for(let sign of [-1,1]){
  gl.uniform1f(u('mirror'),sign);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,sign===1?mirror:images[0]);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,images[0]);
@@ -625,6 +651,7 @@ async function init(){
    gl.uniform3fv(u('col'),(pm.baseColorFactor||[1,1,1,1]).slice(0,3));gl.uniform3fv(u('emit'),m.emissiveFactor||[0,0,0]);
    gl.uniform1f(u('rough'),pm.roughnessFactor??1);gl.uniform1f(u('metal'),pm.metallicFactor??1);gl.uniform1i(u('mode'),mode);
    let src=pm.baseColorTexture?g.textures[pm.baseColorTexture.index].source:0;
+   if(mode===2)gl.uniform1f(u('screenGain'),lights[src<4?4+src:1]);
    gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,images[src+2]||images[0]);
    gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,images[src+1]||images[0]);
    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t||images[0]);
