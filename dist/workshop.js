@@ -4,7 +4,7 @@ const shots=[
  ['Overlook',6.65,4.11,8,-1.1,1.73,-1.17,54],
  ['Projection deck',-2.21,1.89,4.61,0,1.83,0,53],
  ['Film archive',0,3.55,-2.06,0,2.11,-8.5,84],
- ['Edit console',-5.54,1.76,5.86,-4.57,1.43,2.85,50],
+ ['Edit console',-4.685,1.86,5.6,-4.685,1.68,2.85,44],
  ['Robotics',6.49,2.12,3,3.96,1.94,.43,62],
  ['Reverse angle',1,2.66,-7.65,0,1.8,2.4,54],
  ...['Food & Beverage','Hospitality','Interiors','Real Estate'].map((name,i)=>{const x=[-5.58,-3.06,3.06,5.58][i];return [name,x,2.2,-4.63,x,2.12,-8.45,61]})
@@ -33,7 +33,7 @@ const shots=[
   console.warn('Using the workshop render on this device.');
  }
  try{
-  worker=new Worker('studio-worker.js?v=numbered4');
+  worker=new Worker('studio-worker.js?v=desk6');
   worker.onmessage=({data})=>{
     if(data.status==='error'){console.warn(data.message);fail();return}
     if(data.status==='ready'){gpu=data.gpu;ready=true;return}
