@@ -2,6 +2,25 @@
 'use strict';
 const fit=x=>x,clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 let canvas,gl,eye,need,innerWidth,innerHeight,devicePixelRatio,replaceMedia,paint;
+// Ceiling XZ, target XZ at desk height, beam radii and intensity.
+const pools=[
+ [-5.2,3,-4.78,3.35,2.62,1.65,1.04],
+ [5.2,3,3.87,4.05,2.03,1.45,1.22],
+ [5.2,-3,4.06,-2.91,2.08,1.46,1.22],
+ [0,0,0,0,2.95,2.95,1.1],
+ [5.2,0,4.1,.39,2.65,1.95,1.08]
+];
+function poolAt(x,y,z){
+ if(y>=4.85)return 0;
+ const t=(4.85-y)/3.75,spread=.42+.58*t;
+ let sum=0;
+ for(const [lx,lz,tx,tz,rx,rz,power] of pools){
+  const u=(x-lx-(tx-lx)*t)/(spread*rx),v=(z-lz-(tz-lz)*t)/(spread*rz);
+  const d=clamp((1-u*u-v*v)/.92,0,1);
+  sum+=power*d*d*(3-2*d)
+ }
+ return Math.min(1.3,sum)
+}
 function startLoop(render){paint=render;postMessage({status:'ready',gpu:!!gl})}
 self.onmessage=async ({data})=>{
  try{
@@ -44,9 +63,10 @@ async function software(g,ab,start,slice){
   const color=new Float32Array(pos.length),ao=unpack(prim.attributes._LIGHT),metal=pm.metallicFactor??1,em=!!m.emissiveFactor,floor=m.name==='Polished terrazzo',map=mats[tex];
   const base=new Float32Array(pos.length);
   for(let i=0,j=0;i<pos.length;i+=3,j+=4){
+   const spot=em||floor?0:poolAt(pos[i],pos[i+1],pos[i+2])*(.53+.47*Math.max(0,n[i+1]));
    const bounce=prim.material===18?.49*Math.max(0,n[i+2])*(.94+.3*Math.sin(pos[i]*1.6+pos[i+1])):0;
    let gain=em?1.4:((1-.25*metal)*.0085);
-   for(let k=0;k<3;k++)base[i+k]=em?C[k]*gain:C[k]*(.034+ao[j+k]*gain+bounce)
+   for(let k=0;k<3;k++)base[i+k]=em?C[k]*gain:C[k]*(.034+ao[j+k]*gain+bounce)*(.68+.86*spot)+spot*(7+metal*10)*(1-k*.065)
   }
 
   const full={pos,ix,uv,tex,color,base,metal,ao,n,em,proj:new Float32Array(pos.length),floor,map};
@@ -113,6 +133,10 @@ async function software(g,ab,start,slice){
        R=R*.81+reflected[q]*opacity;G=G*.81+reflected[q+1]*opacity;D=D*.81+reflected[q+2]*opacity
       }
      }
+     if(floor){
+      const P=active.pos,light=poolAt(P[A]*l+P[B]*m+P[C]*k,0,P[A+2]*l+P[B+2]*m+P[C+2]*k);
+      R+=(R*.68+7)*light;G+=(G*.66+7)*light;D+=(D*.62+6)*light
+     }
      buf[i]=pack(R,G,D)
     }
    }
@@ -132,7 +156,7 @@ async function software(g,ab,start,slice){
    const d=need&&full.lod?full.lod:full;
    let {pos,proj:q,ix,uv,tex,color,floor,base,em,metal,ao,n}=d;active=d;
    if(inverse&&floor)continue;
-   const grain=metal*.38+.014;
+   const grain=metal*.275+.01;
    for(let i=0;i<pos.length;i+=3){
     let x=pos[i]-X,y=sign*pos[i+1]-Y,z=pos[i+2]-Z,v=x*st-z*ct;
     q[i]=(ct*x+st*z)*focal;q[i+1]=(sp*v-cp*y)*focal;q[i+2]=cp*v+sp*y;
@@ -278,6 +302,18 @@ async function init(){
  uniform sampler2D poster,reflection,normalMap,roughMap;uniform vec2 res;
  out vec4 frag;
  float spike(float d,float x){return 1./(1.+d*d*x);}
+ // Elliptical beams widen from the actual ceiling fixtures.
+ vec3 downlight(vec2 lamp,vec2 aim,vec2 size,float intensity,vec3 N,vec3 V,float roughness,vec3 albedo,vec3 f0){
+   float t=(4.85-p.y)/3.75;
+   if(t<=0.)return vec3(0.);
+   vec2 q=(p.xz-mix(lamp,aim,t))/(size*(.42+.58*t));
+   float cone=1.-smoothstep(.08,1.,dot(q,q));
+   vec3 L=normalize(vec3(lamp.x,4.85,lamp.y)-p);
+   float diffuse=max(0.,dot(N,L));
+   float shine=pow(max(0.,dot(N,normalize(L+V))),mix(95.,9.,roughness));
+   vec3 tint=lamp.x==0.?vec3(.89,.95,1.):vec3(1.,.925,.835);
+   return tint*cone*intensity*(albedo*(.22+.82*diffuse)+f0*(.13+1.55*shine)*diffuse);
+ }
  vec3 filmic(vec3 x){
    vec3 v=x*(2.04*x+.06)/(x*(2.18*x+.61)+.17);
    return pow(clamp(v,0.,1.),vec3(.454545));
@@ -285,7 +321,7 @@ async function init(){
  void main(){
   if(mirror<0.&&p.y<.01)discard;
   if(mode==2){frag=vec4(texture(poster,uv).rgb,1.);return;}
-  if(mode==3){frag=vec4(.39,.555,.646,1.);return;}
+  if(mode==3){frag=vec4(.265,.377,.44,1.);return;}
   vec3 N=normalize(n),V=normalize(eye*vec3(1.,mirror,1.)-p);
   if(dot(N,V)<0.)N=-N;
   vec3 tangent=normalize(cross(abs(N.y)>.76?vec3(0,0,1):vec3(0,1,0),N));
@@ -336,7 +372,9 @@ async function init(){
   lit+=vec3(.32,.017,.01)*exp(-2.2*radius-2.8*abs(p.y-.6));
   float centerlight=exp(-3.5*abs(radius-1.1)-5.6*abs(p.y-.54));
   lit+=vec3(.27,.13,.13)*centerlight;
-  vec3 rgb=filmic(lit*1.19);
+  vec3 beams=vec3(0.);
+  ${pools.map(([x,z,a,b,w,h,i])=>'beams+=downlight(vec2('+x+','+z+'),vec2('+a+','+b+'),vec2('+w+','+h+'),'+i.toFixed(2)+',N,V,r,body,spec);').join('\n  ')}
+  vec3 rgb=filmic((.51*lit+beams*(.2+.8*falloff))*1.19);
   if(length(emit)>.01)rgb=pow(emit,vec3(.46))*1.29;
   frag=vec4(rgb,1.);
  }
