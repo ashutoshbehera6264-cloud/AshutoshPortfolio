@@ -127,8 +127,8 @@ document.addEventListener('keydown',e=>{
 });
 for(const [i,p] of projectData.entries()){
  const el=document.createElement('button');el.className='film-screen';
- el.innerHTML='<img class="category-cover" alt="" src="assets/cover-'+i+'.jpg"><video muted loop playsinline disablepictureinpicture preload="none" poster="assets/'+p.id+'.jpg" aria-hidden="true"></video><span class="scan"></span><span class="caption">'+p.name+'</span><span class="view-icon" aria-hidden="true"></span>';
- p.el=el;p.video=el.querySelector('video');p.video.muted=true;p.playing=false;p.visible=false;
+ el.innerHTML='<img class="category-cover" alt="" src="assets/cover-'+i+'.jpg"><span class="scan"></span><span class="caption">'+p.name+'</span><span class="view-icon" aria-hidden="true"></span>';
+ p.el=el;
  el.onclick=()=>{if(active===i){const id=p.selectedFilm||p.id;openPlayer('assets/'+id+'.mp4',p.name+' — '+films[id].title,false,el)}else jump(i+3)};
  $('displays').append(el)
 }
@@ -143,22 +143,13 @@ function setActive(i){
   b.onclick=()=>{
    currentFilm=p.selectedFilm=id;
    for(let el of choices.children)el.setAttribute('aria-pressed',String(el===b));
-   p.video.poster='assets/'+id+'.jpg';p.video.removeAttribute('src');p.video.load();p.playing=false;syncPlaying(p)
   };choices.append(b)
  }
-}
-function syncPlaying(p){
- const play=!opening&&inView&&!paused&&!dialog.open&&!document.hidden&&p.visible;
- if(play===p.playing)return;
- p.playing=play;
- if(!play){p.video.pause();return}
- if(!p.video.src)p.video.src='assets/'+(p.selectedFilm||p.id)+'.mp4';
- p.video.play().catch(()=>{})
 }
 function sync(){
  toggle.setAttribute('aria-pressed',String(paused));
  toggle.innerHTML='<span class="pause-icon"></span> '+(paused?'Play motion':'Pause motion');
- document.body.classList.toggle('paused',paused);projectData.forEach(syncPlaying)
+ document.body.classList.toggle('paused',paused);
 }
 toggle.onclick=()=>{paused=!paused;sync()};reduced.onchange=e=>{paused=e.matches;sync()};
 const grade=document.querySelector('.room-grade');
@@ -178,7 +169,6 @@ function renderWorkshop(j){
    const off=i-index,dist=Math.abs(off),col=mobile?i%2-.5:i-1.5;
    const show=ease(grid*2.5)*lerp(1,1-ease(dist),focus);
    const el=p.el;
-   p.visible=show>.18&&active===i;syncPlaying(p);
    el.hidden=show<.01;if(el.hidden)continue;
    el.inert=show<.38||(focus>.42&&i!==active);
    const x0=w*.5+col*(tileW+Math.min(w*.038,h*.049))*grid;
