@@ -25,7 +25,7 @@ async function software(g,ab,start,slice){
   const a=g.accessors[i],v=g.bufferViews[a.bufferView],Ty=({5126:Float32Array,5125:Uint32Array,5123:Uint16Array,5121:Uint8Array})[a.componentType];
   return new Ty(ab,start+(v.byteOffset||0)+(a.byteOffset||0),a.count*({SCALAR:1,VEC3:3,VEC4:4,VEC2:2}[a.type]))
  };
- replaceMedia=(i,img)=>{const w=c.width=i>=4?1280:384,h=c.height=i>=4?720:576;ctx.drawImage(img,0,0,w,h);textures[i]={w,h,data:new Uint32Array(ctx.getImageData(0,0,w,h).data.buffer)}};
+ replaceMedia=(i,img)=>{const w=c.width=i>=4?1520:384,h=c.height=i>=4?720:576;ctx.drawImage(img,0,0,w,h);textures[i]={w,h,data:new Uint32Array(ctx.getImageData(0,0,w,h).data.buffer)}};
 
  let mats=[];
  for(const [i,im] of g.images.entries()){
@@ -199,70 +199,20 @@ async function composeDesk(g,ab,start,slice){
    xyz[j]=cx+(xyz[j]<(ae?-4.26:-5.79)?-.68:.68);
    xyz[j+2]=2.871
   }
-  const panel=new OffscreenCanvas(1280,720),c=panel.getContext('2d');
-  const rect=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};
-  const label=(s,x,y,size=15,col='#dce0e5')=>{c.fillStyle=col;c.font='500 '+size+'px sans-serif';c.fillText(s,x,y)};
-  const line=(x,y,X,Y,col,w=1)=>{c.strokeStyle=col;c.lineWidth=w;c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.stroke()};
-  const accent=ae?'#a7a0ff':'#fc644b',bg=ae?'#28282c':'#20232a';
-  rect(0,0,1280,720,'#0c0d10');rect(0,0,1280,45,'#18191e');
-  label(ae?'After Effects':'DaVinci Resolve',15,30,23,ae?'#c8c1ff':'#ffffff');
-  label(ae?'File     Edit     Composition     Layer     Effect     Animation     View     Window':'File     Edit     Trim     Timeline     Clip     Mark     View     Playback     Fusion',229,28);
-  label('ASHUTOSH   /   '+(ae?'Motion':'Edit'),1062,29,17);
-  for(const [x,w,name] of [[0,242,ae?'Project':'Media Pool'],[246,776,ae?'Composition     /     Signal':'Timeline 01     /     Culinary'],[1026,254,ae?'Effects & Presets':'Inspector']]){
-   rect(x,48,w,393,bg);label(name,x+13,71,17);rect(x+13,79,91,2,accent)
-  }
-  rect(250,86,768,313,'#090a0d');
-  if(ae){
-   const glow=c.createRadialGradient(675,222,1,641,238,287);
-   glow.addColorStop(0,'#6421ba');glow.addColorStop(1,'#100a28');rect(355,86,558,313,glow);
-   c.save();c.beginPath();c.rect(355,86,558,313);c.clip();
-   for(let i=0;i<32;i++){
-    c.beginPath();c.ellipse(630,241,214-i*2,52+i*1.5,-.72+i*.041,0,Math.PI*2);
-    c.strokeStyle='hsla('+(182+i*5)+',100%,70%,.76)';c.lineWidth=2;c.stroke()
-   }
-   c.font='bold 74px sans-serif';c.textAlign='center';c.fillStyle='#fff';c.fillText('SIGNAL',634,266);
-   c.strokeStyle='#74d9ff';c.strokeRect(471,198,326,85);
-   for(let x of [471,634,797])for(let y of [198,283])rect(x-4,y-4,8,8,'#8de6ff');
-   c.restore();
-   ['Signal','Type • master','Orbit paths','Gradient field','Light sweep','Background'].forEach((s,i)=>{
-    rect(14,105+i*34,17,17,['#9977ff','#f88788','#55cfde'][i%3]);label(s,44,120+i*34,17)
-   });
-   for(let i=0;i<6;i++)rect(16+i*35,348,32,38,'hsl('+(180+i*22)+',78%,65%)')
-  }else{
-   const photos=await Promise.all([0,1,2,3].map(async i=>{
-    const im=g.images[i];return createImageBitmap(new Blob([slice(g.bufferViews[im.bufferView])],{type:im.mimeType}))
-   }));
-   photos.forEach((img,i)=>{const x=10+i%2*114,y=96+Math.floor(i/2)*135;
-    c.drawImage(img,0,img.height*.22,img.width,img.width*.8,x,y,106,86);label('A00'+(i+1)+'.mov',x,y+108,14)
-   });
-   c.drawImage(photos[0],0,photos[0].height*.28,photos[0].width,photos[0].width*.56,355,86,558,313);
-   photos.forEach(img=>img.close());
-   label('Smart bins',12,402);label('Master  /  Selects',12,426)
-  }
-  label('00:00:06:12',266,425,17,accent);label('◀◀       ◀       ▶       ▶▶',545,425,17);label('Full       100%',899,425);
-  const props=ae?['Animation Presets','Blur & Sharpen','Channel','Color Correction','Distort','Generate','   Gradient Ramp','   Stroke','Stylize','   Glow']:['Transform','Zoom','Position','Rotation Angle','Anchor Point','Pitch','Yaw','Cropping','Dynamic Zoom','Composite'];
-  props.forEach((s,i)=>{const y=107+i*33;label('›  '+s,1038,y);if(!ae){label(i===1?'1.250':'0.000',1191,y,14,'#b0cdee');rect(1040,y+9,207,2,'#3c4149')}});
-  rect(0,446,1280,232,bg);label(ae?'Signal   /   Layers':'Timeline 01',12,470,18);label('00:00:06:12',146,470,17,accent);
-  for(let i=0;i<100;i++){let x=294+i*9.7;rect(x,479,1,i%10?4:10,'#85858b');if(!(i%10))label('0:'+String(i/5).padStart(2,'0'),x,470,13)}
-  const tracks=ae?['Title • Signal','Orbit paths','Light sweep','Gradient field','Background']:['V3     Titles','V2     Cutaways','V1     Master','A1     Dialogue','A2     Atmosphere'];
-  tracks.forEach((name,i)=>{
-   const y=491+i*37;rect(0,y,1280,34,'#34363c');label('●    ◇     '+name,12,y+23,16);
-   if(ae){
-    rect(294+i*33,y+2,951-i*57,29,['#bd6773','#6d9bbd','#9474cc','#47a6a0','#866881'][i]);
-    for(let j=0;j<5;j++){c.save();c.translate(468+j*141+i*17,y+16);c.rotate(.785);rect(-5,-5,10,10,'#f8e4a6');c.restore()}
-   }else{
-    for(let j=0;j<6;j++){
-     if(i<2&&(j+i)%3===0)continue;
-     const x=294+j*162+(i%2)*47;
-     rect(x,y+1,158,31,['#aa6596','#5682c6','#4673ad','#288465','#27756a'][i]);
-     if(i<3)label(i?'A00'+(j+1)+'.mov':'Text+',x+5,y+18,12,'#fff');
-     else for(let k=0;k<156;k+=2){let a=2+11*Math.abs(Math.sin(k*23+i)*Math.cos(k*.13+j));rect(x+k,y+16-a,1,a*2,'#97e6ba')}
-    }
-   }
-  });
-  rect(609,477,3,201,accent);rect(603,476,15,10,accent);
-  label(ae?'Project       Composition       Render Queue':'Media          Cut          Edit          Fusion          Color          Fairlight          Deliver',ae?420:290,705,17);
-  g.images[slot].cover=panel.transferToImageBitmap()
+  // Fit the supplied captures to the physical display without stretching.
+  try {
+   const response=await fetch(ae?'assets/after-effects.webp':'assets/resolve.webp');
+   if(!response.ok)continue;
+   const img=await createImageBitmap(await response.blob());
+   const panel=new OffscreenCanvas(1520,720),c=panel.getContext('2d');
+   c.fillStyle='#101014';c.fillRect(0,0,panel.width,panel.height);
+   const scale=Math.min(panel.width/img.width,panel.height/img.height);
+   const w=img.width*scale,h=img.height*scale;
+   c.drawImage(img,(panel.width-w)/2,(panel.height-h)/2,w,h);
+   img.close();
+   g.images[slot].cover=panel.transferToImageBitmap()
+  }catch{ /* Keep the embedded display when the network is unavailable. */ }
+
  }
 }
 
