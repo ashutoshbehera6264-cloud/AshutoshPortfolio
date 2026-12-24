@@ -164,30 +164,9 @@ function updateArm(time){
 const projector=(mesh,m)=>mesh.name.includes('Signal A')||
  (mesh.name.includes('Projector trim')&&(m===10||m===15));
 const speed=y=>y<.78?4:y<.85?-5:y<.96?6:y<1.07?-4:y<1.16?3:1;
-const halos=[];
 let phase=0;
-function traceRings(g,ab,start){
- for(const mesh of g.meshes)for(const p of mesh.primitives){
-  if(!projector(mesh,p.material)||![9,10].includes(p.material))continue;
-  const a=g.accessors[p.attributes.POSITION],v=g.bufferViews[a.bufferView];
-  const xyz=new Float32Array(ab,start+(v.byteOffset||0)+(a.byteOffset||0),3*a.count);
-  const used=new Set();
-  for(let i=0;i<xyz.length;i+=3){
-   const x=xyz[i],y=xyz[i+1],z=xyz[i+2];
-   if(y<.71||y>=1.16)continue;
-   const id=speed(y)+':'+Math.round(Math.atan2(z,x)*52);
-   if(used.has(id))continue;
-   used.add(id);halos.push([x,y,z,speed(y),p.material===9?-2:-1])
-  }
- }
-}
 function spinRings(seconds){
  phase=seconds*Math.PI/9;
- if(!lights[0])return;
- for(const [x,y,z,k,type] of halos){
-  const c=Math.cos(phase*k),s=Math.sin(phase*k);
-  arcs.push(c*x-s*z,y,s*x+c*z,type)
- }
 }
 function startLoop(render){paint=render;postMessage({status:'ready',gpu:!!gl})}
 self.onmessage=async ({data})=>{
@@ -389,19 +368,11 @@ async function software(g,ab,start,slice){
    const x=arcs[k]-X,y=sign*arcs[k+1]-Y,z=arcs[k+2]-Z,v=x*st-z*ct,d=cp*v+sp*y;
    if(d<zNear)continue;
    const u=W*.5+focal*(ct*x+st*z)/d,b=H*.5+focal*(sp*v-cp*y)/d;
-   const type=arcs[k+3],halo=type<0;
-   const r=Math.min(42,Math.max(1.3,focal*(halo?.095:type)/d));
+   const r=Math.min(42,Math.max(1.3,focal*arcs[k+3]/d));
    for(let j=Math.max(0,Math.floor(b-r));j<=Math.min(H-1,b+r);j++)
     for(let i=Math.max(0,Math.floor(u-r));i<=Math.min(W-1,u+r);i++){
-     const id=j*W+i;if(zbuf[id]*(halo?d-.014:d)>1)continue;
+     const id=j*W+i;if(zbuf[id]*d>1)continue;
      const q=((i-u)**2+(j-b)**2)/(r*r),p=buf[id];
-     if(halo){
-      if(q<1){
-       const bloom=lights[0]*(37*Math.exp(-5*q)+52*Math.exp(-65*q)),white=type===-2;
-       buf[id]=pack((p&255)+bloom,((p>>8)&255)+bloom*(white?.87:.09),((p>>16)&255)+bloom*(white?.81:.065))
-      }
-      continue
-     }
      if(q<1)buf[id]=pack((p&255)+170*Math.exp(-24*q),((p>>8)&255)+220*Math.exp(-14*q),((p>>16)&255)+220*Math.exp(-6*q))
     }
   }
@@ -535,7 +506,6 @@ async function init(){
   c.fillText(['FOOD & BEVERAGE','HOSPITALITY','INTERIORS','REAL ESTATE'][i],18,544,348);
   im.cover=panel.transferToImageBitmap()
  }));
- traceRings(g,ab,start);
  await composeDesk(g,ab,start,slice);
  if(!gl)return software(g,ab,start,slice);
  try {
@@ -566,9 +536,8 @@ async function init(){
  }
  vec3 d=p*vec3(1.,mirror,1.)-eye;
  float z=dot(d,F);
- gl_PointSize=clamp(pointScale*(T.x<0.?.19:T.x)/max(.05,z),2.,84.);
+ gl_PointSize=clamp(pointScale*T.x/max(.05,z),2.,84.);
  gl_Position=vec4(vec2(dot(d,R),dot(d,U))*lens,1.00023*z-.07001,z);
- if(pointScale>0.&&T.x<0.)gl_Position.z-=.0011/max(z,.06);
  }`,`
  in vec3 p,n;in vec2 uv;in vec4 illum;
  uniform vec3 eye,col,emit;
@@ -629,11 +598,6 @@ async function init(){
  void main(){
   if(mode==6){
    vec2 q=2.*gl_PointCoord-1.;
-   if(uv.x<0.){
-    float r2=dot(q,q);
-    vec3 tint=uv.x< -1.5?vec3(1.,.87,.81):vec3(1.,.09,.065);
-    frag=vec4(cueLevel[0]*tint*(.145*exp(-5.*r2)+.205*exp(-65.*r2)),1.);return;
-   }
    frag=vec4(vec3(.67,.86,1.)*exp(-dot(q,q)*vec3(24.,14.,6.)),1.);return;
   }
   if(mode==5){
