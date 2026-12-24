@@ -189,6 +189,24 @@ function renderWorkshop(j){
  exhibition(w,h,j,px,py,paused);
 }
 let snapTimer;
+// Only a deliberate tap on the backdrop dismisses a category.
+let backdropStart=null;
+function isBackdrop(e){
+ return active>=0&&!dialog.open&&!e.target.closest('#projectInfo,.film-screen,button,a,select,.tour-footer,#cameraBar');
+}
+hero.addEventListener('pointerdown',e=>{
+ backdropStart=e.isPrimary&&e.button===0&&isBackdrop(e)?[e.clientX,e.clientY]:null;
+});
+hero.addEventListener('pointercancel',()=>backdropStart=null);
+hero.addEventListener('click',e=>{
+ const start=backdropStart;
+ backdropStart=null;
+ if(!start||!isBackdrop(e)||Math.hypot(e.clientX-start[0],e.clientY-start[1])>9)return;
+ clearTimeout(snapTimer);
+ roomOnly=true;
+ journey=selected=1;
+ window.scrollTo({top:tour.offsetTop+(direct?0:stepHeight),behavior:'instant'});
+});
 window.addEventListener('scroll',()=>{
  clearTimeout(snapTimer);
  const entrance=tour.offsetTop+(direct?0:stepHeight);
