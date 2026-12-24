@@ -21,6 +21,25 @@ function poolAt(x,y,z){
  }
  return Math.min(1.3,sum)
 }
+// Scattering along the portion of each light shaft in front of the visible surface.
+// Coordinates are sheared so an angled spotlight has a vertical axis.
+function shaftHaze(X,Y,Z,dx,dy,dz,depth,beam){
+ const [lx,lz,tx,tz,rx,rz,strength]=beam;
+ const ax=(tx-lx)/3.75,az=(tz-lz)/3.75;
+ const ox=(X-lx-ax*(4.85-Y))/rx,oz=(Z-lz-az*(4.85-Y))/rz;
+ const vx=(dx+ax*dy)/rx,vz=(dz+az*dy)/rz;
+ const speed=Math.sqrt(vx*vx+vz*vz+.0001);
+ const t=-(ox*vx+oz*vz)/(speed*speed);
+ const h=4.85-Y-dy*t;
+ if(h<=0||h>=4.85)return 0;
+ const radius=(lx===0?.46:.14)+h*.17;
+ const u=ox+t*vx,v=oz+t*vz,d=(u*u+v*v)/(radius*radius);
+ if(d>=1)return 0;
+ const half=radius/speed;
+ const visible=clamp(.5+.5*(depth-t)/half,0,1)-clamp(.5-.5*t/half,0,1);
+ const profile=(1-d)*(1-d)*(.65+.35/(1+15*d));
+ return strength*visible*profile*clamp(h*6,0,1)*clamp((4.85-h)*.75,0,1)/(1+.53*h)
+}
 function startLoop(render){paint=render;postMessage({status:'ready',gpu:!!gl})}
 self.onmessage=async ({data})=>{
  try{
@@ -66,7 +85,7 @@ async function software(g,ab,start,slice){
    const spot=em||floor?0:poolAt(pos[i],pos[i+1],pos[i+2])*(.53+.47*Math.max(0,n[i+1]));
    const bounce=prim.material===18?.49*Math.max(0,n[i+2])*(.94+.3*Math.sin(pos[i]*1.6+pos[i+1])):0;
    let gain=em?1.4:((1-.25*metal)*.0085);
-   for(let k=0;k<3;k++)base[i+k]=em?C[k]*gain:C[k]*(.034+ao[j+k]*gain+bounce)*(.68+.86*spot)+spot*(7+metal*10)*(1-k*.065)
+   for(let k=0;k<3;k++)base[i+k]=em?C[k]*gain:C[k]*(.034+ao[j+k]*gain+bounce)*(.44+1.12*spot)+spot*(7+metal*10)*(1-k*.065)
   }
 
   const full={pos,ix,uv,tex,color,base,metal,ao,n,em,proj:new Float32Array(pos.length),floor,map};
@@ -135,7 +154,7 @@ async function software(g,ab,start,slice){
      }
      if(floor){
       const P=active.pos,light=poolAt(P[A]*l+P[B]*m+P[C]*k,0,P[A+2]*l+P[B+2]*m+P[C+2]*k);
-      R+=(R*.68+7)*light;G+=(G*.66+7)*light;D+=(D*.62+6)*light
+      R+=(R*1.3+10)*light;G+=(G*1.26+10)*light;D+=(D*1.18+9)*light
      }
      buf[i]=pack(R,G,D)
     }
@@ -149,14 +168,14 @@ async function software(g,ab,start,slice){
     W=Math.round(innerWidth*f);H=Math.round(innerHeight*f);if(!inverse){canvas.width=W;canvas.height=H}
     frame=out.createImageData(W,H);buf=new Uint32Array(frame.data.buffer);zbuf=new Float32Array(W*H)
   }
-  buf.fill(0xffecd4bf);zbuf.fill(0);
+  buf.fill(0xff665246);zbuf.fill(0);
   const [X,Y,Z,t,p,F]=eye,ct=Math.cos(t),st=Math.sin(t),cp=Math.cos(p),sp=Math.sin(p);
   focal=.5*H/Math.tan(Math.min(91,F+Math.max(0,1.52-W/H)*36)*Math.PI/360);
   for(const full of draws){
    const d=need&&full.lod?full.lod:full;
    let {pos,proj:q,ix,uv,tex,color,floor,base,em,metal,ao,n}=d;active=d;
    if(inverse&&floor)continue;
-   const grain=metal*.275+.01;
+   const grain=metal*.195+.008;
    for(let i=0;i<pos.length;i+=3){
     let x=pos[i]-X,y=sign*pos[i+1]-Y,z=pos[i+2]-Z,v=x*st-z*ct;
     q[i]=(ct*x+st*z)*focal;q[i+1]=(sp*v-cp*y)*focal;q[i+2]=cp*v+sp*y;
@@ -195,6 +214,25 @@ async function software(g,ab,start,slice){
    fw=mirror.width=mirror2.width=W;fh=mirror.height=mirror2.height=H;mc.putImageData(frame,0,0);
    mm.filter='blur(3px)';mm.drawImage(mirror,0,0);reflected=mm.getImageData(0,0,W,H).data;
    W=H=0;return
+  }
+  // Half-resolution shaft sampling, clipped by the software depth buffer.
+  const step=need?4:2;
+  for(let y=0;y<H;y+=step){
+   const v=(H*.5-y)/focal,forward=cp-v*sp,dy=sp+v*cp;
+   for(let x=0;x<W;x+=step){
+    const u=(x-W*.5)/focal,dx=u*ct+forward*st,dz=u*st-forward*ct;
+    const depth=1/(zbuf[y*W+x]||.001);
+    let warm=0,cool=0;
+    for(const lamp of pools){
+     const amount=shaftHaze(X,Y,Z,dx,dy,dz,depth,lamp);
+     if(lamp[0]===0)cool+=amount;else warm+=amount
+    }
+    if(warm+cool<.002)continue;
+    for(let j=y;j<Math.min(y+step,H);j++)for(let k=x;k<Math.min(x+step,W);k++){
+     const idx=(j*W+k)*4,pixels=frame.data;
+     pixels[idx]+=warm*112+cool*77;pixels[idx+1]+=warm*98+cool*92;pixels[idx+2]+=warm*78+cool*109
+    }
+   }
   }
   out.putImageData(frame,0,0)
   if(!need){
@@ -302,6 +340,34 @@ async function init(){
  uniform sampler2D poster,reflection,normalMap,roughMap;uniform vec2 res;
  out vec4 frag;
  float spike(float d,float x){return 1./(1.+d*d*x);}
+ // Integrate a soft cone along the camera ray up to its first surface.
+ vec3 shaft(vec2 lamp,vec2 aim,vec2 size,float intensity,vec3 ray,float depth){
+   vec2 slope=(aim-lamp)/3.75;
+   vec2 o=(eye.xz-lamp-slope*(4.85-eye.y))/size;
+   vec2 v=(ray.xz+slope*ray.y)/size;
+   float speed2=dot(v,v)+.0001;
+   float t=-dot(o,v)/speed2;
+   float h=4.85-eye.y-ray.y*t;
+   if(h<=0.||h>=4.85)return vec3(0.);
+   bool ring=lamp.x==0.;
+   float radius=(ring?.46:.14)+h*.17;
+   vec2 q=(o+t*v)/radius;
+   float d=dot(q,q);
+   if(d>=1.)return vec3(0.);
+   float len=radius*inversesqrt(speed2);
+   float coverage=smoothstep(-len,len,depth-t)-smoothstep(-len,len,-t);
+   float profile=(1.-d)*(1.-d)*(.65+.35/(1.+15.*d));
+   float fade=smoothstep(0.,.20,h)*(1.-smoothstep(3.45,4.85,h));
+   vec3 tint=ring?vec3(.30,.36,.43):vec3(.44,.385,.31);
+   return tint*coverage*profile*intensity*fade/(1.+.53*h);
+ }
+ vec3 haze(){
+   if(mirror<0.)return vec3(0.);
+   float depth=length(p-eye);
+   vec3 ray=(p-eye)/max(depth,.001),sum=vec3(0.);
+   ${pools.map(([x,z,a,b,w,h,i])=>'sum+=shaft(vec2('+x+','+z+'),vec2('+a+','+b+'),vec2('+w+','+h+'),'+i.toFixed(2)+',ray,depth);').join('\n   ')}
+   return sum;
+ }
  // Elliptical beams widen from the actual ceiling fixtures.
  vec3 downlight(vec2 lamp,vec2 aim,vec2 size,float intensity,vec3 N,vec3 V,float roughness,vec3 albedo,vec3 f0){
    float t=(4.85-p.y)/3.75;
@@ -321,7 +387,7 @@ async function init(){
  void main(){
   if(mirror<0.&&p.y<.01)discard;
   if(mode==2){frag=vec4(texture(poster,uv).rgb,1.);return;}
-  if(mode==3){frag=vec4(.265,.377,.44,1.);return;}
+  if(mode==3){frag=vec4(vec3(.14,.195,.245)+haze(),1.);return;}
   vec3 N=normalize(n),V=normalize(eye*vec3(1.,mirror,1.)-p);
   if(dot(N,V)<0.)N=-N;
   vec3 tangent=normalize(cross(abs(N.y)>.76?vec3(0,0,1):vec3(0,1,0),N));
@@ -374,9 +440,9 @@ async function init(){
   lit+=vec3(.27,.13,.13)*centerlight;
   vec3 beams=vec3(0.);
   ${pools.map(([x,z,a,b,w,h,i])=>'beams+=downlight(vec2('+x+','+z+'),vec2('+a+','+b+'),vec2('+w+','+h+'),'+i.toFixed(2)+',N,V,r,body,spec);').join('\n  ')}
-  vec3 rgb=filmic((.51*lit+beams*(.2+.8*falloff))*1.19);
+  vec3 rgb=filmic((.245*lit+beams*(.27+1.02*falloff))*1.19);
   if(length(emit)>.01)rgb=pow(emit,vec3(.46))*1.29;
-  frag=vec4(rgb,1.);
+  frag=vec4(rgb+haze()*(1.-rgb),1.);
  }
 `);
  const u=name=>gl.getUniformLocation(prog,name);
