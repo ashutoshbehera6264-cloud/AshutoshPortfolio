@@ -55,7 +55,7 @@ function shaftHaze(X,Y,Z,dx,dy,dz,depth,beam){
  return strength*visible*profile*clamp(h*6,0,1)*clamp((4.85-h)*.75,0,1)/(1+.53*h)
 }
 // Project a storm beyond the glazing. Both mirror passes use the same exposure.
-let strikes,flash=0,strike=0,skyBase,skyBolt,skyIndex=-1;
+let strikes,flash=0,strike=0;
 const stormW=2560,stormH=800;
 function weatherLayer(index){
  const w=stormW,h=stormH,sea=348;
@@ -77,9 +77,11 @@ function weatherLayer(index){
  for(let size=128;size>=2;size/=2){
   const noise=new OffscreenCanvas(Math.ceil(w/size),Math.ceil(sea/size*2));
   const brush=noise.getContext('2d');
-  for(let y=0;y<noise.height;y++)for(let u=0;u<noise.width;u++){
-   brush.fillStyle='rgba(2,6,18,'+rnd()*.43+')';brush.fillRect(u,y,1,1)
+  const pixels=brush.createImageData(noise.width,noise.height),rgba=pixels.data;
+  for(let i=0;i<rgba.length;i+=4){
+   rgba[i]=2;rgba[i+1]=6;rgba[i+2]=18;rgba[i+3]=rnd()*.43*255
   }
+  brush.putImageData(pixels,0,0);
   c.drawImage(noise,0,0,w,sea)
  }
  if(index>=0&&strikes){
@@ -124,12 +126,17 @@ function weatherLayer(index){
  }
  return layer
 }
-function refreshSky(){
- if(!skyBase)skyBase=weatherLayer(-1);
- if(skyIndex===strike)return false;
- skyIndex=strike;skyBolt=weatherLayer(strike);return true
+// Build the sky and reflected strikes before the first frame. Never
+// rasterize clouds, read pixels or upload a sky texture during a strike.
+function prepareWeather(store){
+ const layers=[];
+ for(let i=-1;i<4;i++){
+  const layer=weatherLayer(i);
+  layers.push(store(layer));
+  layer.width=layer.height=1
+ }
+ return layers
 }
-
 const isArm=mesh=>/Manipulator|Service hardware/.test(mesh.name);
 let yaw=0,arcs=[];
 function updateArm(time){
@@ -184,6 +191,9 @@ self.onmessage=async ({data})=>{
  }catch(e){postMessage({status:'error',message:e.message})}
 };
 // Software depth-buffer renderer for browsers with hardware graphics disabled.
+function windowSpill(pos,n,i,metal){
+ return clamp((11-pos[i])/18,.1,1)*(.35+.85*Math.max(0,-n[i])+.55*Math.max(0,n[i+1]))*(45+metal*24)
+}
 async function software(g,ab,start,slice){
  const c=new OffscreenCanvas(1,1),ctx=c.getContext('2d',{willReadFrequently:true}),out=canvas.getContext('2d',{alpha:false});
  const draws=[],textures=[];
@@ -218,6 +228,11 @@ async function software(g,ab,start,slice){
   }
 
   const full={arm:isArm(mesh),logo:projector(mesh,prim.material),pos,ix,uv,tex,color,base,metal,ao,n,em,proj:new Float32Array(pos.length),floor,map};
+  // Only moving parts need their window-light response evaluated each frame.
+  if(!em&&!full.arm&&!full.logo){
+   full.spill=new Float32Array(pos.length/3);
+   for(let i=0;i<pos.length;i+=3)full.spill[i/3]=windowSpill(pos,n,i,metal)
+  }
   draws.push(full);
   if(full.logo||full.arm||ix.length<2200||tex>=0&&tex<6||mesh.name.includes('Signal A'))continue;
   // Spatial clustering gives camera moves a lighter mesh. The static view always uses every triangle.
@@ -237,13 +252,13 @@ async function software(g,ab,start,slice){
     idx[ni++]=a;idx[ni++]=b;idx[ni++]=c;
   }
   function sub(arr,len){let a=new arr.constructor(size*len);for(let i=0;i<size;i++)for(let j=0;j<len;j++)a[i*len+j]=arr[links[i]*len+j];return a}
-  full.lod={...full,pos:sub(pos,3),n:sub(n,3),ix:idx.slice(0,ni),ao:sub(ao,4),base:sub(base,3),color:new Float32Array(size*3),proj:new Float32Array(size*3)};
+  full.lod={...full,spill:full.spill&&sub(full.spill,1),pos:sub(pos,3),n:sub(n,3),ix:idx.slice(0,ni),ao:sub(ao,4),base:sub(base,3),color:new Float32Array(size*3),proj:new Float32Array(size*3)};
 
  }
  draws.sort((a,b)=>+a.floor- +b.floor);
  const mirror=new OffscreenCanvas(1,1),mirror2=new OffscreenCanvas(1,1);
  const mc=mirror.getContext('2d'),mm=mirror2.getContext('2d',{willReadFrequently:true});
- let baseSky,boltSky;
+ const weather=prepareWeather(c=>new Uint32Array(c.getContext('2d').getImageData(0,0,stormW,stormH).data.buffer));
  let reflected,fw,fh,active,sign;
  let W,H,frame,buf,zbuf,focal,zNear=.058;
  function tri(ax,ay,az,bx,by,bz,cx,cy,cz,color,texture,uv,ia,ib,ic,floor){
@@ -322,10 +337,7 @@ async function software(g,ab,start,slice){
     const on=lights[zone(pos[i],pos[i+2])];
     const gain=em?on:floor?(.78+.22*lights[0]):(.48+.52*on);
     h*=.55+.45*on;
-    if(flash&&!em){
-     const strength=flash*clamp((11-pos[i])/18,.1,1)*(.35+.85*Math.max(0,-n[i])+.55*Math.max(0,n[i+1]));
-     h+=strength*(45+metal*24)
-    }
+    if(flash&&!em)h+=flash*(d.spill?d.spill[i/3]:windowSpill(pos,n,i,metal));
     color[i]=Math.max(0,base[i]*gain+h*.89);color[i+1]=Math.max(0,base[i+1]*gain+h*.96);color[i+2]=Math.max(0,base[i+2]*gain+h*1.09)
    }
    let img=tex<6?textures[tex]:null;
@@ -350,7 +362,7 @@ async function software(g,ab,start,slice){
   }
 
   // Intersect sight lines with the sky plane only beyond the glass.
-  const sky=baseSky,bolt=boltSky;
+  const sky=weather[0],bolt=weather[1+strike];
   for(let y=0;y<H;y++){
    const v=(H*.5-y)/focal,forward=cp-v*sp,dy=(sp+v*cp)*sign;
    for(let x=0;x<W;x++){
@@ -407,10 +419,6 @@ async function software(g,ab,start,slice){
  }
  let old='';
  function draw(){
-  if(refreshSky()||!baseSky){
-   const pixels=c=>new Uint32Array(c.getContext('2d').getImageData(0,0,stormW,stormH).data.buffer);
-   baseSky??=pixels(skyBase);boltSky=pixels(skyBolt)
-  }
   for(const d of draws)if(d.arm){
    d.rest??=d.pos.slice();d.norm??=d.n.slice();
    const c=Math.cos(yaw),s=Math.sin(yaw);
@@ -742,11 +750,11 @@ async function init(){
  gl.bindVertexArray(sparks);gl.bindBuffer(gl.ARRAY_BUFFER,particles);
  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,16,0);
  gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,1,gl.FLOAT,false,16,12);
- const skyVAO=gl.createVertexArray(),night=gl.createTexture(),bolt=gl.createTexture();
+ const skyVAO=gl.createVertexArray();
  gl.bindVertexArray(skyVAO);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-13,-20,-70,-13,20,-70,-13,-20,70,-13,20,70]),gl.STATIC_DRAW);
  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
- refreshSky();tex(night,skyBase);tex(bolt,skyBolt);
+ const weather=prepareWeather(c=>{const t=gl.createTexture();tex(t,c);return t});
  const fb=gl.createFramebuffer(),mirror=gl.createTexture(),depth=gl.createRenderbuffer();
  let W,H;
  function resize(){
@@ -764,7 +772,7 @@ async function init(){
  let [x,y,z,t,p,f]=eye,sy=Math.sin(t),cy=Math.cos(t),sp=Math.sin(p),cp=Math.cos(p);
  gl.uniform3f(u('eye'),x,y,z);gl.uniform3f(u('F'),sy*cp,sp,-cy*cp);gl.uniform3f(u('U'),-sy*sp,cp,cy*sp);gl.uniform3f(u('R'),cy,0,sy);
  let lens=1/Math.tan(Math.min(91,f+Math.max(0,1.52-W/H)*36)*Math.PI/360);gl.uniform2f(u('lens'),lens*H/W,lens);
- if(refreshSky())tex(bolt,skyBolt);
+ const night=weather[0],bolt=weather[1+strike];
  gl.uniform1fv(u('cueLevel[0]'),lights);
  gl.uniform1f(u('flash'),flash);
  if(arcs.length){

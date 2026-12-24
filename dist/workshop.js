@@ -36,7 +36,7 @@ const shots=[
   console.warn('Using the workshop render on this device.');
  }
  try{
-  worker=new Worker('studio-worker.js?v=emblem1');
+  worker=new Worker('studio-worker.js?v=stormcache1');
   worker.onmessage=({data})=>{
     if(data.status==='error'){console.warn(data.message);fail();return}
     if(data.status==='ready'){gpu=data.gpu;ready=true;return}
@@ -154,7 +154,8 @@ const shots=[
     const t=time-start;
     if(t>=0&&t<1.65){
      strike=i;
-     flash=Math.round(24*Math.min(1,t/.16)*Math.exp(-Math.max(0,t-.16)*3.25))/24
+     const rise=Math.min(1,t/.16);
+     flash=rise*rise*(3-2*rise)*Math.exp(-Math.max(0,t-.16)*3.25)*Math.min(1,(1.65-t)/.25)
     }
    }
   }
