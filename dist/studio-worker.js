@@ -468,7 +468,44 @@ async function composeDesk(g,ab,start,slice){
  }
 }
 
+// TAIGA-ZOE's emblem, aligned to the workshop's vertical axis.
+// Reuse the original letter's allocation, retaining the separate ring triangles.
+function installEmblem(g,ab,start,model){
+ const view=i=>{
+  const a=g.accessors[i],v=g.bufferViews[a.bufferView];
+  const T={5126:Float32Array,5123:Uint16Array,5125:Uint32Array,5121:Uint8Array}[a.componentType];
+  return new T(ab,start+(v.byteOffset||0)+(a.byteOffset||0),a.count*({VEC3:3,VEC4:4,SCALAR:1}[a.type]))
+ };
+ const mesh=g.meshes.find(m=>m.name.includes('Signal A'));
+ const body=mesh.primitives.find(p=>p.material===17);
+ const count=3337,faces=11472,trim=1056;
+ if(model.byteLength!==24*count+2*(faces+trim))throw Error('Invalid emblem');
+ for(const m of g.meshes)for(const p of m.primitives){
+  if(p===body||!projector(m,p.material))continue;
+  const pos=view(p.attributes.POSITION),idx=view(p.indices);
+  let end=0;
+  for(let i=0;i<idx.length;i+=3){
+   if(pos[3*idx[i]+1]>=1.16)continue;
+   for(let k=0;k<3;k++)idx[end++]=idx[i+k]
+  }
+  g.accessors[p.indices].count=end
+ }
+ for(const [key,offset] of [['POSITION',0],['NORMAL',12*count]]){
+  const id=body.attributes[key];
+  view(id).set(new Float32Array(model,offset,count*3));
+  g.accessors[id].count=count
+ }
+ const light=view(body.attributes._LIGHT);
+ for(let i=0;i<count;i++)light.set([156,149,145,244],4*i);
+ const idx=view(body.indices);
+ idx.set(new Uint16Array(model,count*24));
+ const a=g.accessors[body.indices];a.count=faces;
+ const edge=g.accessors.push({...a,byteOffset:(a.byteOffset||0)+faces*2,count:trim})-1;
+ mesh.primitives.push({...body,material:15,indices:edge})
+}
 async function init(){
+ const emblem=fetch('assets/emblem.bin').then(r=>new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()).catch(()=>null);
+
  const plates=fetch('assets/strikes.jpg').then(r=>r.blob()).then(b=>createImageBitmap(b)).catch(()=>null);
 
 
@@ -506,6 +543,7 @@ async function init(){
   c.fillText(['FOOD & BEVERAGE','HOSPITALITY','INTERIORS','REAL ESTATE'][i],18,544,348);
   im.cover=panel.transferToImageBitmap()
  }));
+ const model=await emblem;if(model)installEmblem(g,ab,start,model);
  await composeDesk(g,ab,start,slice);
  if(!gl)return software(g,ab,start,slice);
  try {
