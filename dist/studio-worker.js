@@ -130,6 +130,36 @@ function refreshSky(){
  skyIndex=strike;skyBolt=weatherLayer(strike);return true
 }
 
+const isArm=mesh=>/Manipulator|Service hardware/.test(mesh.name);
+let yaw=0,arcs=[];
+function updateArm(time){
+ arcs=[];
+ if(time<0){yaw=0;return}
+ const t=time*Math.PI/3,level=lights[3];
+ yaw=level*(.136*Math.sin(t)+.025*Math.sin(2*t));
+ if(!level)return;
+ const c=Math.cos(yaw),s=Math.sin(yaw);
+ function point(x,y,z,r){
+  arcs.push(4.13+c*(x-4.13)-s*(z-.43),y,.43+s*(x-4.13)+c*(z-.43),r*level)
+ }
+ // A wandering plasma filament between the two jaws, with brief drifting sparks.
+ let seed=1+Math.floor(time*14)%84;
+ const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)-.5;
+ let a=[2.66,2.525,.335];
+ for(let i=1;i<=9;i++){
+  const v=i/9,bend=Math.sin(v*Math.PI);
+  const b=[2.66-bend*(.035+.04*noise()),2.525-bend*(.065+.035*Math.sin(t*6)+.046*noise()),.335+.19*v];
+  for(let k=0;k<4;k++)point(...a.map((x,j)=>x+(b[j]-x)*k/4),.036);
+  a=b
+ }
+ for(let i=0;i<6;i++){
+  const u=(time*2+i*.37)%1;
+  for(let j=0;j<4;j++){
+   const f=u-j*.018;
+   if(f>0)point(2.63-.19*f+Math.sin(i*8)*.14*f,2.47+.14*f*Math.cos(i*5)-.27*f*f,.43+.22*f*Math.sin(i*3.4),.026*(1-u)*(1-j*.17))
+  }
+ }
+}
 function startLoop(render){paint=render;postMessage({status:'ready',gpu:!!gl})}
 self.onmessage=async ({data})=>{
  try{
@@ -138,7 +168,7 @@ self.onmessage=async ({data})=>{
    gl=canvas.getContext('webgl2',{antialias:true,alpha:false});
    await init();return
   }
-  setPower(data.cue??8);
+  setPower(data.cue??8);updateArm(data.robot??-1);
   flash=data.flash||0;if(flash)strike=data.strike;eye=data.eye;need=data.moving;innerWidth=data.w;innerHeight=data.h;devicePixelRatio=data.dpr;
   paint();
   const frame=canvas.transferToImageBitmap();
@@ -179,9 +209,9 @@ async function software(g,ab,start,slice){
    for(let k=0;k<3;k++)base[i+k]=em?C[k]*gain:C[k]*(.034+ao[j+k]*gain+bounce)*(.44+1.12*spot)+spot*(7+metal*10)*(1-k*.065)
   }
 
-  const full={pos,ix,uv,tex,color,base,metal,ao,n,em,proj:new Float32Array(pos.length),floor,map};
+  const full={arm:isArm(mesh),pos,ix,uv,tex,color,base,metal,ao,n,em,proj:new Float32Array(pos.length),floor,map};
   draws.push(full);
-  if(ix.length<2200||tex>=0&&tex<6||mesh.name.includes('Signal A'))continue;
+  if(full.arm||ix.length<2200||tex>=0&&tex<6||mesh.name.includes('Signal A'))continue;
   // Spatial clustering gives camera moves a lighter mesh. The static view always uses every triangle.
   const grid=floor?4:mesh.name.includes('Shell')?5:mesh.name.includes('turntable')?28:20;
   const id=new Map(),count=pos.length/3,ids=new Uint32Array(count),links=new Uint32Array(count);
@@ -326,6 +356,18 @@ async function software(g,ab,start,slice){
     buf[i]=pack((a&255)+(b&255)*flash,((a>>8)&255)+((b>>8)&255)*flash,((a>>16)&255)+((b>>16)&255)*flash)
    }
   }
+  for(let k=0;k<arcs.length;k+=4){
+   const x=arcs[k]-X,y=sign*arcs[k+1]-Y,z=arcs[k+2]-Z,v=x*st-z*ct,d=cp*v+sp*y;
+   if(d<zNear)continue;
+   const u=W*.5+focal*(ct*x+st*z)/d,b=H*.5+focal*(sp*v-cp*y)/d;
+   const r=Math.min(42,Math.max(1.3,focal*arcs[k+3]/d));
+   for(let j=Math.max(0,Math.floor(b-r));j<=Math.min(H-1,b+r);j++)
+    for(let i=Math.max(0,Math.floor(u-r));i<=Math.min(W-1,u+r);i++){
+     const id=j*W+i;if(zbuf[id]*d>1)continue;
+     const q=((i-u)**2+(j-b)**2)/(r*r),p=buf[id];
+     if(q<1)buf[id]=pack((p&255)+170*Math.exp(-24*q),((p>>8)&255)+220*Math.exp(-14*q),((p>>16)&255)+220*Math.exp(-6*q))
+    }
+  }
   if(inverse){
    fw=mirror.width=mirror2.width=W;fh=mirror.height=mirror2.height=H;mc.putImageData(frame,0,0);
    mm.filter='blur(3px)';mm.drawImage(mirror,0,0);reflected=mm.getImageData(0,0,W,H).data;
@@ -361,7 +403,17 @@ async function software(g,ab,start,slice){
    const pixels=c=>new Uint32Array(c.getContext('2d').getImageData(0,0,stormW,stormH).data.buffer);
    baseSky??=pixels(skyBase);boltSky=pixels(skyBolt)
   }
-  const key=eye.join()+':'+innerWidth+':'+innerHeight+':'+lights.join()+':'+flash+':'+strike+':'+need;
+  for(const d of draws)if(d.arm){
+   d.rest??=d.pos.slice();d.norm??=d.n.slice();
+   const c=Math.cos(yaw),s=Math.sin(yaw);
+   for(let i=0;i<d.pos.length;i+=3){
+    const x=d.rest[i]-4.13,z=d.rest[i+2]-.43;
+    if(d.rest[i+1]<.42||x*x+z*z>3.5)continue;
+    d.pos[i]=4.13+c*x-s*z;d.pos[i+2]=.43+s*x+c*z;
+    d.n[i]=c*d.norm[i]-s*d.norm[i+2];d.n[i+2]=s*d.norm[i]+c*d.norm[i+2]
+   }
+  }
+  const key=yaw+':'+eye.join()+':'+innerWidth+':'+innerHeight+':'+lights.join()+':'+flash+':'+strike+':'+need;
   if(old!==key){old=key;pass(true)}
   pass(false)
 
@@ -450,11 +502,18 @@ async function init(){
  }
  const prog=program(`
  layout(location=0) in vec3 P;layout(location=1) in vec3 N;layout(location=2) in vec2 T;
- uniform vec3 eye,F,U,R;uniform vec2 lens;uniform float mirror;
+ uniform vec3 eye,F,U,R;uniform vec2 lens;uniform float mirror,turn,pointScale;
  layout(location=3) in vec4 Light;out vec4 illum;out vec3 p,n;out vec2 uv;
  void main(){
- illum=Light;p=P;n=N;uv=T;vec3 d=P*vec3(1.,mirror,1.)-eye;
+ illum=Light;p=P;n=N;uv=T;
+ vec2 delta=P.xz-vec2(4.13,.43);
+ if(turn!=0.&&P.y>=.42&&dot(delta,delta)<=3.5){
+  mat2 rot=mat2(cos(turn),sin(turn),-sin(turn),cos(turn));
+  p.xz=rot*delta+vec2(4.13,.43);n.xz=rot*N.xz;
+ }
+ vec3 d=p*vec3(1.,mirror,1.)-eye;
  float z=dot(d,F);
+ gl_PointSize=clamp(pointScale*T.x/max(.05,z),2.,84.);
  gl_Position=vec4(vec2(dot(d,R),dot(d,U))*lens,1.00023*z-.07001,z);
  }`,`
  in vec3 p,n;in vec2 uv;in vec4 illum;
@@ -514,6 +573,10 @@ async function init(){
    return pow(clamp(v,0.,1.),vec3(.454545));
  }
  void main(){
+  if(mode==6){
+   vec2 q=2.*gl_PointCoord-1.;
+   frag=vec4(vec3(.67,.86,1.)*exp(-dot(q,q)*vec3(24.,14.,6.)),1.);return;
+  }
   if(mode==5){
    vec2 skyUV=vec2(.5-p.z/64.,.5-p.y/20.);
    frag=vec4(texture(poster,skyUV).rgb+flash*texture(normalMap,skyUV).rgb,1.);return;
@@ -612,8 +675,12 @@ async function init(){
   }
   let a=buf(prim.indices,gl.ELEMENT_ARRAY_BUFFER),t=pm.baseColorTexture?images[g.textures[pm.baseColorTexture.index].source]:null;
   let mode=m.name==='Polished terrazzo'?1:m.name==='Ocean'?3:pm.metallicRoughnessTexture?4:t?2:0;
-  draws.push({vao,a,m,pm,t,mode});
+  draws.push({arm:isArm(mesh),vao,a,m,pm,t,mode});
  }
+ const sparks=gl.createVertexArray(),particles=gl.createBuffer();
+ gl.bindVertexArray(sparks);gl.bindBuffer(gl.ARRAY_BUFFER,particles);
+ gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,16,0);
+ gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,1,gl.FLOAT,false,16,12);
  const skyVAO=gl.createVertexArray(),night=gl.createTexture(),bolt=gl.createTexture();
  gl.bindVertexArray(skyVAO);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-13,-20,-70,-13,20,-70,-13,-20,70,-13,20,70]),gl.STATIC_DRAW);
@@ -639,14 +706,20 @@ async function init(){
  if(refreshSky())tex(bolt,skyBolt);
  gl.uniform1fv(u('cueLevel[0]'),lights);
  gl.uniform1f(u('flash'),flash);
+ if(arcs.length){
+  gl.bindBuffer(gl.ARRAY_BUFFER,particles);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(arcs),gl.DYNAMIC_DRAW)
+ }
  for(let sign of [-1,1]){
+ gl.uniform1f(u('turn'),0);
  gl.uniform1f(u('mirror'),sign);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,sign===1?mirror:images[0]);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,images[0]);
  gl.bindFramebuffer(gl.FRAMEBUFFER,sign===1?null:fb);gl.viewport(0,0,sign===1?W:W>>1,sign===1?H:H>>1);
  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.uniform1i(u('mode'),5);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,night);
  gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,bolt);
  gl.bindVertexArray(skyVAO);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
- for(const {vao,a,m,pm,t,mode} of draws){
+ for(const {arm,vao,a,m,pm,t,mode} of draws){
+   gl.uniform1f(u('turn'),arm?yaw:0);
    if(mode===1&&sign===-1)continue;
    gl.uniform3fv(u('col'),(pm.baseColorFactor||[1,1,1,1]).slice(0,3));gl.uniform3fv(u('emit'),m.emissiveFactor||[0,0,0]);
    gl.uniform1f(u('rough'),pm.roughnessFactor??1);gl.uniform1f(u('metal'),pm.metallicFactor??1);gl.uniform1i(u('mode'),mode);
@@ -656,6 +729,13 @@ async function init(){
    gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,images[src+1]||images[0]);
    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t||images[0]);
    gl.bindVertexArray(vao);gl.drawElements(gl.TRIANGLES,a.count,a.componentType,a.byteOffset||0)
+ }
+ if(arcs.length){
+  gl.uniform1f(u('turn'),0);gl.uniform1i(u('mode'),6);
+  gl.uniform1f(u('pointScale'),lens*(sign===1?H:H>>1));
+  gl.bindVertexArray(sparks);gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
+  gl.drawArrays(gl.POINTS,0,arcs.length/4);
+  gl.disable(gl.BLEND);gl.depthMask(true)
  }
  if(sign===-1){gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,mirror);gl.generateMipmap(gl.TEXTURE_2D)}
  }

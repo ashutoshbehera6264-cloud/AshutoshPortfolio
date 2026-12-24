@@ -35,7 +35,7 @@ const shots=[
   console.warn('Using the workshop render on this device.');
  }
  try{
-  worker=new Worker('studio-worker.js?v=entry1');
+  worker=new Worker('studio-worker.js?v=robot1');
   worker.onmessage=({data})=>{
     if(data.status==='error'){console.warn(data.message);fail();return}
     if(data.status==='ready'){gpu=data.gpu;ready=true;return}
@@ -157,9 +157,12 @@ const shots=[
     }
    }
   }
-  const hash=[w,h,cue,flash,strike,...eye.map(x=>x.toFixed(gpu?4:3)),moving].join(',');
+  // Keep the arm running even with a stationary camera.
+  const hz=gpu?30:12;
+  const robot=animateStorm&&cue>3&&j<1.99?Math.floor(now*hz/1000)/hz:-1;
+  const hash=[w,h,robot,cue,flash,strike,...eye.map(x=>x.toFixed(gpu?4:3)),moving].join(',');
   if(hash===old)return;
   old=hash;busy=true;lastSent=now;
-  sent=eye.slice();worker.postMessage({w,h,eye,moving,cue,flash,strike,dpr:devicePixelRatio||1});
+  sent=eye.slice();worker.postMessage({w,h,eye,moving,robot,cue,flash,strike,dpr:devicePixelRatio||1});
  };
 }
