@@ -36,7 +36,7 @@ const shots=[
   console.warn('Using the workshop render on this device.');
  }
  try{
-  worker=new Worker('studio-worker.js?v=rainbow1');
+  worker=new Worker('studio-worker.js?v=orbit1');
   worker.onmessage=({data})=>{
     if(data.status==='error'){console.warn(data.message);fail();return}
     if(data.status==='ready'){gpu=data.gpu;ready=true;return}
@@ -107,12 +107,10 @@ const shots=[
   if(!enabled||bar.contains(e.target))return;
   e.preventDefault();shift(clamp(e.deltaY*(e.deltaMode?16:1)*.006,-1.45,1.45),0)
  },{passive:false});
- let departure=null;
- return (w,h,j,px,py,paused,flight=null)=>{
-  if(!flight&&departure){eye=pose(0);departure=null;old=''}
+ return (w,h,j,px,py,paused)=>{
   const now=performance.now(),dt=Math.min(.08,(now-previous)/1000);previous=now;
   if(enabled&&Math.abs(j-1)>.055){exit(false);hero.classList.remove('hit')}
-  if(!flight&&!enabled&&shown&&Math.abs(j-1)<.012&&ready){
+  if(!enabled&&shown&&Math.abs(j-1)<.012&&ready){
    enabled=true;hero.classList.add('looking');bar.hidden=false
   }
   if(!ready)return;
@@ -129,20 +127,6 @@ const shots=[
     desired[4]-=.103*depth;desired[5]-=4*depth;
     if(gpu&&!paused&&j>.83){desired[0]+=px*.29;desired[1]+=py*.1;desired[3]-=px*.026}
     if(w/h<.94)desired[5]+=6;
-  }
-  let beam=null;
-  if(flight){
-   departure??=(shown||eye).slice();
-   const [x,y,z,yaw,pitch,fov]=departure;
-   const forward=Math.sin(yaw),back=Math.cos(yaw),s=flight.rise;
-   // Keep the initial point of view even after the header releases camera controls.
-   const distance=Math.min(6.75,y/Math.max(.23,.32+Math.max(0,-pitch)));
-   const f=Math.min(91,fov+Math.max(0,1.52-w/h)*36);
-   const side=(2*flight.x-1)*w/h*Math.tan(f*Math.PI/360)*distance;
-   beam=[x+forward*distance+back*side,z-back*distance+forward*side,flight.light];
-   const push=s*s*Math.min(2.8,distance*.58);
-   desired=[clamp(x+forward*push,-7.91,8.92),y+(4.1-y)*s*s,
-    clamp(z-back*push,-7.62,9.38),yaw,pitch+(.76-pitch)*s*s,fov+12*s]
   }
   let moving=false;
   for(let i=0;i<6;i++){
@@ -181,9 +165,9 @@ const shots=[
   if(animateStorm&&cue>0&&j<1.99)spinTime=(spinTime+Math.min(.15,(now-(spinTick||now))/1000))%18;
   spinTick=now;
   const spin=Math.floor(spinTime*hz)/hz;
-  const hash=[w,h,beam,spin,robot,cue,flash,strike,...eye.map(x=>x.toFixed(gpu?4:3)),moving].join(',');
+  const hash=[w,h,spin,robot,cue,flash,strike,...eye.map(x=>x.toFixed(gpu?4:3)),moving].join(',');
   if(hash===old)return;
   old=hash;busy=true;lastSent=now;
-  sent=eye.slice();worker.postMessage({w,h,eye,beam,moving,spin,robot,cue,flash,strike,dpr:devicePixelRatio||1});
+  sent=eye.slice();worker.postMessage({w,h,eye,moving,spin,robot,cue,flash,strike,dpr:devicePixelRatio||1});
  };
 }

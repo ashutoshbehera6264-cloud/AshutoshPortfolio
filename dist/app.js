@@ -106,120 +106,14 @@ function resize(){
 }
 new ResizeObserver(resize).observe(hero);resize();
 if(direct){journey=selected=1;window.scrollTo({top:0,behavior:'instant'})}
-// The gallery is mounted while the light field is opaque. No video seeks or
-// scroll interpolation on the critical frame.
-let inFlight=false,paintFlight;
-const passage=$('passage'),sky=$('bridgeSky'),skipPassage=$('skipPassage');
-function preparePassage(){
- if(paintFlight||reduced.matches||inFlight)return;
- try{paintFlight=createFlight(sky)}catch{paintFlight=null}
-}
-if('requestIdleCallback' in window)requestIdleCallback(preparePassage,{timeout:3500});
-else setTimeout(preparePassage,1800);
-function beamPath(t,x,y,aspect){
- // Hit the exact link position, hold briefly, then follow the same column down and back up.
- const entry=lerp(-.05,y,ease(t/.28));
- const follow=ease((t-.46)/.85);
- const release=ease((t-3.04)/.90);
- const head=lerp(lerp(lerp(entry,1.12,follow),.83,ease((t-2.26)/.56)),-.12,release);
- const expand=ease((t-.84)/.80)*(1-ease((t-2.08)/.80));
- const narrow=(.026+.245*ease((t-.28)/.62))*Math.min(1,aspect*1.25);
- const radius=lerp(narrow,2*aspect*Math.max(x,1-x)*1.6,expand)*(1-.69*release);
- const cover=ease((t-1.21)/.36)*(1-ease((t-2.16)/.41));
- return {head,radius,cover}
-}
-function openWork(event){
- if(opening||inFlight)return;
- clearTimeout(snapTimer);
- if(paused||reduced.matches||journey>1.45||!inView){showGallery();projectData[0].el.focus({preventScroll:true});return}
- const rect=event.currentTarget.getBoundingClientRect();
- const pointer=event.detail>0||!!event.pointerType;
- const x=clamp((pointer?event.clientX:rect.left+rect.width/2)/innerWidth,0,1);
- const y=clamp((pointer?event.clientY:rect.top+rect.height/2)/innerHeight,0,1);
- preparePassage();
- inFlight=true;
- const root=document.documentElement,scene=$('realm'),gates=$('displays');
- const previous=root.style.overflow;
- root.style.overflow='hidden';
- root.style.setProperty('--beam-x',100*x+'%');
- root.classList.add('crossing');
- passage.hidden=false;
- skipPassage.focus({preventScroll:true});
- let frame,epoch,landed=false,finished=false,previousFrame=0,slow=0,quality=1;
- const backup=$('beamBackup');
- // Use the same coordinates and timing for the CSS fallback.
- function useBackup(){
-  sky.hidden=true;backup.hidden=false;passage.classList.add('backup')
- }
- sky.hidden=false;
- if(!paintFlight)useBackup();
- function land(){
-  if(landed)return;
-  landed=true;mx=my=px=py=0;
-  showGallery()
- }
- function stop(){
-  if(finished)return;
-  finished=true;cancelAnimationFrame(frame);clearTimeout(watchdog);
-  document.removeEventListener('keydown',keys,true);
-  backup.hidden=true;
-  land();
-  root.style.overflow=previous;
-  root.classList.remove('crossing');
-  root.style.removeProperty('--controls');
-  root.style.removeProperty('--beam-x');
-  for(const node of [scene,gates])node.style.transform='';
-  passage.hidden=true;passage.classList.remove('backup');skipPassage.onclick=null;inFlight=false;
-  projectData[0].el.focus({preventScroll:true})
- }
- function keys(e){
-  e.stopImmediatePropagation();
-  if(e.key==='Escape'){e.preventDefault();stop()}
-  if(e.key==='Tab')e.preventDefault()
- }
- document.addEventListener('keydown',keys,true);
- skipPassage.onclick=stop;
- const watchdog=setTimeout(stop,5500);
- function animate(now){
-  if(finished)return;
-  epoch??=now;
-  const t=(now-epoch)/1000;
-  if(t>=4||reduced.matches){stop();return}
-  if(previousFrame&&now-previousFrame>32&&quality===1&&++slow>=5)quality=.72;
-  previousFrame=now;
-  const rise=ease((t-.65)/.98);
-  const {head,radius,cover}=beamPath(t,x,y,innerWidth/innerHeight);
-  const arrival=ease((t-2.23)/1.14);
-  const recoil=Math.sin(Math.PI*ease((t-2.83)/.54));
-  root.style.setProperty('--controls',1-ease((t-.28)/.34)+ease((t-3.55)/.45));
-  if(t<1.58)exhibition(w,h,1,0,0,false,{rise,x,light:ease((t-.44)/.44)});
-  if(t>=1.73)land();
-  if(landed){
-   // The distant horizon settles before the four foreground arches.
-   const fall=1-arrival;
-   scene.style.transform='translateY('+(-6*fall+.42*recoil)+'%) scale('+(1+.15*fall)+')';
-   gates.style.transform='translateY('+(-18*fall+1.32*recoil)+'%) scale('+(1+.32*fall)+')'
-  }
-  passage.style.setProperty('--veil',cover);
-  if(paintFlight){
-   try{paintFlight(t,quality,x,head,radius,cover)}
-   catch{paintFlight=null;useBackup()}
-  }
-  if(!paintFlight){
-   backup.style.height=Math.max(0,head*100)+'%';
-   backup.style.width=radius*innerHeight*1.6+'px'
-  }
-  frame=requestAnimationFrame(animate)
- }
- frame=requestAnimationFrame(animate)
-}
-function showGallery(){
+function openWork(){
  if(opening)return;
  clearTimeout(snapTimer);
  roomOnly=false;
  journey=selected=2;
  window.scrollTo({top:tour.offsetTop+(direct?1:2)*stepHeight,behavior:'instant'});
  renderWorkshop(2);
+ projectData[0].el.focus({preventScroll:true})
 }
 function jump(i){
  if(opening||document.body.classList.contains('opening-active'))return;
@@ -233,7 +127,7 @@ const dots=labels.map((label,i)=>{
 });
 $('enterPortal').onclick=()=>jump(1);$('next').onclick=()=>jump(selected+1);$('prev').onclick=()=>jump(selected-1);
 $('returnRoom').onclick=()=>jump(2);
-for(const a of document.querySelectorAll('a[href="#work"],a[href="#home"]'))a.onclick=e=>{e.preventDefault();a.hash==='#home'?jump(1):openWork(e)};
+for(const a of document.querySelectorAll('a[href="#work"],a[href="#home"]'))a.onclick=e=>{e.preventDefault();a.hash==='#home'?jump(1):openWork()};
 document.querySelectorAll('a[href="#about"],a[href="#catalog"]').forEach(a=>a.addEventListener('click',()=>{roomOnly=false;unlockUntil=performance.now()+1200}));
 hero.addEventListener('pointermove',e=>{
  mx=clamp(2*e.clientX/w-1,-1,1);my=clamp(2*(e.clientY-hero.getBoundingClientRect().top)/h-1,-1,1)
@@ -246,7 +140,6 @@ document.addEventListener('keydown',e=>{
 for(const [i,p] of projectData.entries()){
  const el=document.createElement('button');el.className='film-screen';
  el.innerHTML='<img class="category-cover" alt="" src="assets/cover-'+i+'.jpg"><span class="scan"></span><span class="caption">'+p.name+'</span><span class="view-icon" aria-hidden="true"></span>';
- el.style.setProperty('--order','"0'+(i+1)+'"');
  p.el=el;
  el.onclick=()=>{if(active===i){const id=p.selectedFilm||p.id;openPlayer('assets/'+id+'.mp4',p.name+' — '+films[id].title,false,el)}else jump(i+3)};
  $('displays').append(el)
@@ -271,12 +164,15 @@ function sync(){
  document.body.classList.toggle('paused',paused);
 }
 toggle.onclick=()=>{paused=!paused;sync()};reduced.onchange=e=>{paused=e.matches;sync()};
-const grade=document.querySelector('.room-grade');
+const grade=document.querySelector('.room-grade'),realm=$('realm'),orbit=createIncursion(realm);
 function renderWorkshop(j){
  const grid=ease(j-1),focus=ease(j-2),index=clamp(j-3,0,3);
 
  const overview=0;
- $('realm').style.opacity=grid*(1-.65*focus);
+ realm.style.opacity=grid;
+ realm.classList.toggle('visible',grid>0);
+ realm.style.setProperty('--dim',.58*focus);
+ if(grid>0)orbit(w,h,time,paused);
  hero.classList.toggle('gates',grid>.4&&focus<.45);
 
  $('exhibition').inert=j<.9;bar.hidden=j<1.55;intro.hidden=true;intro.style.opacity=overview;intro.inert=overview<.45;
@@ -284,7 +180,7 @@ function renderWorkshop(j){
  grade.style.setProperty('--shade',(.015+.53*grid+.16*focus).toFixed(3));
  const pick=Math.round(index);setActive(focus>.43?pick:-1);
  if(active>=0)info.style.opacity=clamp((focus-.43)*2,0,1)*(.52+.48*(1-ease(Math.abs(pick-index)*2)));
- const tileH=mobile?Math.min(w*.61,h*.287):Math.min(w*.341,h*.51),tileW=mobile?Math.min(w*.406,tileH*.79):tileH*.577;
+ const tileH=mobile?Math.min(w*.57,h*.249):Math.min(w*.297,h*.438),tileW=mobile?Math.min(w*.406,tileH*.77):tileH*.66;
  const fullH=mobile?Math.min(h*.415,w*.94):Math.min(h*.692,w*.644),fullW=fullH*9/16;
  for(const [i,p] of projectData.entries()){
    const off=i-index,dist=Math.abs(off),col=mobile?i%2-.5:i-1.5;
@@ -293,14 +189,14 @@ function renderWorkshop(j){
    el.hidden=show<.01;if(el.hidden)continue;
    el.inert=show<.38||(focus>.42&&i!==active);
    const x0=w*.5+col*(tileW+Math.min(w*.038,h*.049))*grid;
-   const y0=h*(mobile?.536:.509)+(mobile?(Math.floor(i/2)-.5)*(tileH+h*.038):Math.abs(col)*h*.017)*grid;
+   const y0=h*(mobile?.598:.613)+(mobile?(Math.floor(i/2)-.5)*(tileH+h*.024):Math.abs(col)*h*.012)*grid;
    const scale=lerp(.08,1,grid)*lerp(1,1-.38*Math.min(1,dist),focus);
-   const x=lerp(x0,w*(mobile?.5:.69)+off*fullW*.93,focus)-px*h*.024;
+   const x=lerp(x0,w*(mobile?.5:.69)+off*fullW*.93,focus)-px*Math.min(h*.024,w*.029);
    const y=lerp(y0,h*(mobile?.349:.49),focus)-py*h*.009+Math.sin(time*1.13+i)*h*.004;
    const width=lerp(tileW,fullW,focus)*scale,height=lerp(tileH,fullH,focus)*scale;
 
-   const tilt=lerp(-col*(mobile?4:8.5),-4*off,focus)+px*3;
-   el.style.cssText='left:'+x+'px;top:'+y+'px;width:'+width+'px;height:'+height+'px;opacity:'+show+';z-index:'+Math.round(10-3*dist)+';transform:translate(-50%,-50%) perspective(1000px) rotateY('+tilt+'deg)';
+   const tilt=lerp(-col*(mobile?2:5),-4*off,focus)+px*3;
+   el.style.cssText='--order:"0'+(i+1)+'";left:'+x+'px;top:'+y+'px;width:'+width+'px;height:'+height+'px;opacity:'+show+';z-index:'+Math.round(10-3*dist)+';transform:translate(-50%,-50%) perspective(1000px) rotateY('+tilt+'deg)';
    el.classList.toggle('large',focus>.5);
    el.setAttribute('aria-label',(active===i?'Play ':'Explore ')+p.name)
  }
@@ -330,7 +226,7 @@ window.addEventListener('scroll',()=>{
  const entrance=tour.offsetTop+(direct?0:stepHeight);
  if(entered&&scrollY<entrance-1){window.scrollTo({top:entrance,behavior:'instant'});return}
  if(roomOnly&&!opening&&!hero.classList.contains('fallback')&&scrollY>tour.offsetTop+(direct?0:stepHeight)+2){window.scrollTo({top:tour.offsetTop+(direct?0:stepHeight),behavior:'instant'});return}
- if(inFlight||opening||dialog.open||reduced.matches)return;
+ if(opening||dialog.open||reduced.matches)return;
  snapTimer=setTimeout(()=>{
   const p=(scrollY-tour.offsetTop)/stepHeight+(direct?1:0);
   if(p>.05&&p<stopCount&&Math.abs(p-Math.round(p))>.015)jump(Math.max(1,Math.round(p)))
@@ -338,7 +234,7 @@ window.addEventListener('scroll',()=>{
 },{passive:true});
 function tick(now){
  requestAnimationFrame(tick);
- if(inFlight||document.hidden||dialog.open||now-last<1000/45)return;
+ if(document.hidden||dialog.open||now-last<1000/45)return;
  const dt=Math.min(100,now-last);last=now;
  const target=opening?0:clamp((scrollY-tour.offsetTop)/stepHeight+(direct?1:0),entered?1:0,stopCount);
  journey=paused||Math.abs(target-journey)<.001?target:lerp(journey,target,1-Math.exp(-dt/72));
