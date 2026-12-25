@@ -94,7 +94,7 @@ else runOpening();
 
 const tour=document.querySelector('.tour'),hero=document.querySelector('.walk'),intro=$('intro'),info=$('projectInfo'),toggle=$('motionToggle'),dialog=$('player'),main=$('mainVideo'),title=$('videoTitle'),enter=$('enter'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const portalFX=createPortal($('portalScene'),$('portalShell'),$('portalSparks'),$('portalControls'),()=>document.body.classList.remove('opening-active'));
-const exhibition=createExhibition(i=>jump(i+3)),header=document.querySelector('header'),bar=document.querySelector('.tour-footer');
+const exhibition=createExhibition(i=>openWork(i+3)),header=document.querySelector('header'),bar=document.querySelector('.tour-footer');
 const labels=['Workshop','Selected work',...projectData.map(p=>p.name)],stopCount=labels.length;
 let w,h,stepHeight,mobile,inView=true,paused=reduced.matches,restore=null,active=-1;
 let entered=direct,roomOnly=true,unlockUntil=0;
@@ -106,14 +106,15 @@ function resize(){
 }
 new ResizeObserver(resize).observe(hero);resize();
 if(direct){journey=selected=1;window.scrollTo({top:0,behavior:'instant'})}
-function openWork(){
+// Explicit selections bypass both smooth scrolling and the camera's scroll easing.
+function openWork(stop=2){
  if(opening)return;
  clearTimeout(snapTimer);
  roomOnly=false;
- journey=selected=2;
- window.scrollTo({top:tour.offsetTop+(direct?1:2)*stepHeight,behavior:'instant'});
- renderWorkshop(2);
- projectData[0].el.focus({preventScroll:true})
+ journey=selected=stop;
+ window.scrollTo({top:tour.offsetTop+(stop-(direct?1:0))*stepHeight,behavior:'instant'});
+ renderWorkshop(stop);
+ projectData[stop===2?0:stop-3].el.focus({preventScroll:true})
 }
 function jump(i){
  if(opening||document.body.classList.contains('opening-active'))return;
@@ -123,10 +124,10 @@ function jump(i){
  window.scrollTo({top:tour.offsetTop+Math.max(i-(direct?1:0),0)*stepHeight,behavior:paused?'instant':'smooth'});
 }
 const dots=labels.map((label,i)=>{
- const b=document.createElement('button');b.setAttribute('aria-label','Go to '+label);b.title=label;b.onclick=()=>jump(i+1);$('steps').append(b);return b
+ const b=document.createElement('button');b.setAttribute('aria-label','Go to '+label);b.title=label;b.onclick=()=>i===0?jump(1):openWork(i+1);$('steps').append(b);return b
 });
 $('enterPortal').onclick=()=>jump(1);$('next').onclick=()=>jump(selected+1);$('prev').onclick=()=>jump(selected-1);
-$('returnRoom').onclick=()=>jump(2);
+$('returnRoom').onclick=()=>openWork();
 for(const a of document.querySelectorAll('a[href="#work"],a[href="#home"]'))a.onclick=e=>{e.preventDefault();a.hash==='#home'?jump(1):openWork()};
 document.querySelectorAll('a[href="#about"],a[href="#catalog"]').forEach(a=>a.addEventListener('click',()=>{roomOnly=false;unlockUntil=performance.now()+1200}));
 hero.addEventListener('pointermove',e=>{
@@ -141,7 +142,7 @@ for(const [i,p] of projectData.entries()){
  const el=document.createElement('button');el.className='film-screen';
  el.innerHTML='<img class="category-cover" alt="" src="assets/cover-'+i+'.jpg"><span class="scan"></span><span class="caption">'+p.name+'</span><span class="view-icon" aria-hidden="true"></span>';
  p.el=el;
- el.onclick=()=>{if(active===i){const id=p.selectedFilm||p.id;openPlayer('assets/'+id+'.mp4',p.name+' — '+films[id].title,false,el)}else jump(i+3)};
+ el.onclick=()=>{if(active===i){const id=p.selectedFilm||p.id;openPlayer('assets/'+id+'.mp4',p.name+' — '+films[id].title,false,el)}else openWork(i+3)};
  $('displays').append(el)
 }
 function setActive(i){
