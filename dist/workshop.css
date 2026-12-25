@@ -164,10 +164,10 @@
 #realm:not(.rendered) canvas,#realm.rendered img{visibility:hidden}
 #realm::after{content:"";background:linear-gradient(#02040a77,transparent 33%,#03050b27 46%,#020308b8 89%,#040408),rgba(3,4,10,var(--dim,0))}
 @keyframes drift{
- 0%,100%{transform:scale(1.05) translate(0,-1%)}
- 25%{transform:scale(1.09) translate(1%,0)}
- 50%{transform:scale(1.13) translate(0,1%)}
- 75%{transform:scale(1.09) translate(-1%,0)}
+ 0%,100%{transform:scale(1)}
+ 25%{transform:scale(1.035) translate(1%,0)}
+ 50%{transform:scale(1.07) translate(0,1%)}
+ 75%{transform:scale(1.035) translate(-1%,0)}
 }
 .walk #galleryHeading{top:18.5%;font:700 min(7.9vh,8vw)/1 Display,sans-serif;letter-spacing:.035em;color:#fff;text-shadow:0 2px 8px #020308aa,0 5px 32px #020308}
 .gates .film-screen{border:1px solid #edefff73;box-shadow:0 14px 38px #000b,0 0 0 4px #09091145;border-radius:3px}

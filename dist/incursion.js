@@ -1,6 +1,7 @@
 // A 24-second orbit, with a CSS-only path on devices without a second GL context.
 function createIncursion(root){
- const image=root.querySelector('img'), canvas=root.querySelector('canvas');
+ const image=new Image(), canvas=root.querySelector('canvas');
+ image.src=root.querySelector('img').dataset.plate;
  let draw,failed=false,previous=-1,elapsed=0,lastTime;
  function init(){
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false});
@@ -30,41 +31,82 @@ function createIncursion(root){
    out vec4 color;
    float sq(float x){return x*x;}
    float halo(vec2 p){return 1./(1.+dot(p,p));}
-   void main(){
-    float phase=view.z, aspect=view.x/view.y;
-    vec2 screen=vec2(gl_FragCoord.x/view.x,1.-gl_FragCoord.y/view.y);
-    float height=max(aspect/1.777, mix(.67,1.,smoothstep(.46,1.38,aspect)));
-    // Project onto the two visible ellipsoids. Surface motion slows at the limbs.
-    vec2 sun=vec2(.503,.405);
-    vec2 pos=(screen-vec2(.5,.367*min(1.,height)))*vec2(aspect,1.)/height;
-    pos*=.93+.028*cos(phase);
-    pos+=vec2(.008*sin(phase),.009*sin(phase*2.));
-    vec2 uv=sun+pos/vec2(1.777,1.);
-    float side=sign(uv.x-.501);
-    float edge=abs(uv.x-.501);
-    float limb=smoothstep(.0,.012,edge);
-    // Keep the light source in the gap as the distance between the limbs changes.
-    float approach=.5+.5*cos(phase);
-    uv.x-=side*limb*.0045*approach*exp(-sq((uv.y-.26)*3.));
-    vec2 centre=vec2(.501+side*.446,.262);
-    vec2 radius=vec2(.441,.65);
-    vec2 sphere=(uv-centre)/radius;
-    float z=sqrt(max(0.,1.-dot(sphere,sphere)));
-    float facing=smoothstep(.12,.66,z)*smoothstep(.0,.064,edge);
-    float a=side*.075*sin(phase+side*.8)*facing;
-    uv.x+=radius.x*((cos(a)-1.)*sphere.x+sin(a)*z);
-    uv.y+=radius.y*.026*facing*z*cos(phase+side);
+   // The two hemispheres share one unit of length on both screen axes.
+   // Project the clouds and continents onto the visible normals.
+   vec3 surface(vec3 n,float side,float phase){
+    float a=.085*side*sin(phase+side*.8)*smoothstep(.0,.48,n.z);
+    float b=.032*cos(phase+side)*smoothstep(.0,.48,n.z);
+    n.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*n.xz;
+    n.yz=mat2(cos(b),-sin(b),sin(b),cos(b))*n.yz;
+    // Register the source texture to the sphere's horizon. Only sample ground
+    // inside the source atmosphere. The new atmosphere is rendered separately.
+    float y=n.y*.53;
+    float width=sqrt(max(0.,1.-n.y*n.y));
+    float offset=.019+(side>0.?1.59:1.71)*y*y;
+    float x=.535*(1.+side*n.x);
+    x+=max(0.,offset-.535*(1.-width))*(1.-smoothstep(.0,.52,x));
+    vec2 uv=vec2(.501+side*x/1.777,.263+y);
+    vec2 stepUV=1./vec2(textureSize(plate,0));
     vec3 base=texture(plate,uv).rgb;
-    // Fire beneath the clouds and glancing light on the blue atmosphere.
+    vec3 soft=.25*(texture(plate,uv+stepUV).rgb+texture(plate,uv-stepUV).rgb+
+                  texture(plate,uv+stepUV*vec2(-1.,1.)).rgb+texture(plate,uv+stepUV*vec2(1.,-1.)).rgb);
+    base+=clamp((base-soft)*.48,-.048,.048);
+    // Remove the fixed lens streak in the source where the moving sun crosses it.
+    float streak=1.-smoothstep(.003,.011,abs(uv.y-.405));
+    if(streak>0.&&x<.37){
+     vec2 strip=vec2(uv.x,.405);
+     vec3 below=texture(plate,strip+vec2(0.,.011)).rgb;
+     vec3 above=texture(plate,strip-vec2(0.,.011)).rgb;
+     base=mix(base,mix(above,below,smoothstep(.394,.416,uv.y)),streak*(1.-smoothstep(.1,.37,x)));
+    }
     float hot=max(0.,base.r-1.48*base.g)*smoothstep(.51,.78,uv.x);
     base+=hot*vec3(.8,.19,.015)*(.5+.5*sin(phase*5.+uv.x*44.+uv.y*21.));
-    vec2 d=pos;
-    float flare=.48+.3*sin(phase*3.)+.12*sin(phase*7.)+.1*sin(phase*9.);
-    base+=vec3(1.,.59,.23)*flare*(halo(d*13.)*.32+halo(d*vec2(4.,275.))*.45);
-    vec2 gap=(uv-vec2(.501,.26))*vec2(44.,7.);
-    base+=mix(vec3(.14,.45,1.),vec3(1.,.17,.06),smoothstep(-.5,.5,gap.x))*halo(gap)*(.28-.19*cos(phase));
-    float falloff=1.-smoothstep(.60,.98,uv.y);
-    color=vec4(base*falloff,1.);
+    return max(vec3(0.),base);
+   }
+   void main(){
+    float phase=view.z,aspect=view.x/view.y;
+    float height=max(aspect/1.777,mix(.67,1.,smoothstep(.46,1.38,aspect)));
+    vec2 pos=(vec2(gl_FragCoord.x,view.y-gl_FragCoord.y)-vec2(view.x*.5,view.y*.367*min(1.,height)))/view.y;
+    float scale=(.93+.028*cos(phase))/height;
+    pos=pos*scale+vec2(.008*sin(phase),.009*sin(phase*2.));
+    const float radius=.535;
+    float separation=radius+.014+.005*cos(phase);
+    float side=pos.x<0.?-1.:1.;
+    vec2 p=pos+vec2(0.,.155);
+    vec2 normal=(p-vec2(side*separation,0.))/radius;
+    float r=length(normal);
+    float edge=(r-1.)*radius;
+    float aa=.65*scale/view.y;
+    vec3 sky=texture(plate,vec2(.501,.76)+pos*vec2(.21,.19)).rgb*.72;
+    // Backlit grit in the narrow opening, occluded by either sphere.
+    if(edge>0.&&pos.y>0.&&pos.y<.24){
+     vec2 uv=vec2(.503,.405)+pos*vec2(.395,.94);
+     float plume=exp(-sq((pos.x+.53*pos.y)/(.02+pos.y*.44)));
+     float window=smoothstep(.01,.039,pos.y)*(1.-smoothstep(.11,.24,pos.y));
+     sky+=texture(plate,uv).rgb*plume*window*.79;
+    }
+    vec3 base=sky;
+    if(edge<aa){
+     vec3 n=vec3(normal,sqrt(max(0.,1.-r*r)));
+     base=mix(surface(n,side,phase),sky,smoothstep(-aa,aa,edge));
+    }
+    // The sun lights both atmospheres, including their faint outer halos.
+    float daylight=1.-smoothstep(.055,.49,p.y);
+    vec3 air=side>0.?vec3(1.,.245,.083):vec3(.13,.53,1.);
+    float band=exp(-abs(edge)*245.);
+    float limb=exp(-abs(edge)*(edge<0.?41.:84.));
+    float rim=exp(-sq(edge/max(.00165,aa)));
+    float farEdge=length(p+vec2(side*separation,0.))-radius;
+    vec3 farAir=side>0.?vec3(.13,.53,1.):vec3(1.,.245,.083);
+    base+=daylight*(air*(.45*band+.32*limb)+(.52+.36*air)*rim+
+                    .32*farAir*exp(-farEdge*84.));
+    float flare=.84+.085*sin(phase*3.)+.04*sin(phase*7.)+.025*sin(phase*9.);
+    vec3 warm=vec3(1.,.55,.21);
+    float sunlight=1.-.87*smoothstep(0.,.04,-edge);
+    base+=sunlight*flare*warm*(halo(pos*17.)*.36+halo(pos*47.)*.94+halo(pos*78.)*.7);
+    base+=flare*vec3(1.,.72,.45)*halo(pos*vec2(8.,485.))*.68;
+    base+=.92*(1.-smoothstep(.007,.012,length(pos)));
+    color=vec4(base*(1.-smoothstep(.24,.56,pos.y)),1.);
    }`);
   // Sunlit fragments cross the gulf at different depths along inclined orbits.
   const dust=program(`
@@ -111,7 +153,7 @@ function createIncursion(root){
   if(failed||!image.complete||!image.naturalWidth)return;
   if(lastTime!==undefined&&!paused)elapsed=(elapsed+Math.min(.1,time-lastTime))%24;
   lastTime=time;
-  const scale=Math.min(devicePixelRatio||1,Math.sqrt(1800000/(w*h)),2560/Math.max(w,h));
+  const scale=Math.min(devicePixelRatio||1,Math.sqrt(3200000/(w*h)),2560/Math.max(w,h));
   w=Math.round(w*scale);h=Math.round(h*scale);
   if(draw&&canvas.width===w&&canvas.height===h&&elapsed>=previous&&elapsed-previous<1/48)return;
   try{
