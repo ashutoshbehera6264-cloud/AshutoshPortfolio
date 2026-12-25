@@ -107,7 +107,7 @@ function resize(){
 new ResizeObserver(resize).observe(hero);resize();
 if(direct){journey=selected=1;window.scrollTo({top:0,behavior:'instant'})}
 const bridge=$('bifrost'),flight=$('flight');
-let travelling=false,drawBridge;
+let travelling=false;
 function travel(){
  if(travelling||opening)return;
  if(paused||reduced.matches||journey>=1.95){jump(2);return}
@@ -118,8 +118,14 @@ function travel(){
  const skip=$('skipFlight');
  skip.focus({preventScroll:true});
  let landed=false,finished=false,frame;
- const canvas=$('rainbow');
- canvas.hidden=false;flight.hidden=true;
+ const root=document.documentElement;
+ function expose(t){
+  const pulse=ease((t-.45)/.55)*(1-ease((t-1.15)/.64));
+  bridge.style.setProperty('--burst',pulse);
+  root.style.setProperty('--storm-dim',.52*ease(t/.35)*(1-ease((t-1.22)/1.45)));
+  flight.style.opacity=1-ease((t-2.7)/1.3);
+  if(t>=1)land()
+ }
  function land(){
   if(landed)return;
   landed=true;clearTimeout(snapTimer);
@@ -139,38 +145,25 @@ function travel(){
   flight.pause();land();
   document.documentElement.style.overflow=previous;
   document.removeEventListener('keydown',keys,true);
+  root.style.removeProperty('--storm-dim');
   bridge.classList.add('arrived');
   setTimeout(()=>{
    bridge.hidden=true;bridge.classList.remove('arrived');
    travelling=false;projectData[0].el.focus({preventScroll:true})
-  },400)
+  },100)
  }
- const timeout=setTimeout(finish,11000);
+ const timeout=setTimeout(finish,7000);
  document.addEventListener('keydown',keys,true);
  skip.onclick=finish;
- function fallback(elapsed){
-  canvas.hidden=true;flight.hidden=false;
-  flight.currentTime=elapsed*3.5/8;
-  flight.playbackRate=3.5/8;
-  flight.ontimeupdate=()=>{if(flight.currentTime>.35)land()};
-  flight.onended=flight.onerror=finish;
-  flight.play().catch(finish)
- }
- let start;
- function animate(now){
+ function animate(){
   if(finished)return;
-  start??=now;
-  const seconds=Math.min(8,(now-start)/1000);
-  if(seconds>.35)land();
-  try{
-   drawBridge??=createFlight(canvas);
-   drawBridge(seconds)
-  }catch{
-   drawBridge=null;fallback(seconds);return
-  }
-  if(seconds>=8)finish();
-  else frame=requestAnimationFrame(animate)
+  expose(flight.currentTime);
+  frame=requestAnimationFrame(animate)
  }
+ flight.currentTime=0;
+ expose(0);
+ flight.onended=flight.onerror=finish;
+ flight.play().catch(finish);
  frame=requestAnimationFrame(animate)
 }
 function jump(i){
