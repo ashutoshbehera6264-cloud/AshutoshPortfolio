@@ -216,10 +216,7 @@ hero.addEventListener('click',e=>{
  const start=backdropStart;
  backdropStart=null;
  if(!start||!isBackdrop(e)||Math.hypot(e.clientX-start[0],e.clientY-start[1])>9)return;
- clearTimeout(snapTimer);
- roomOnly=true;
- journey=selected=1;
- window.scrollTo({top:tour.offsetTop+(direct?0:stepHeight),behavior:'instant'});
+ openWork();
 });
 window.addEventListener('scroll',()=>{
  clearTimeout(snapTimer);
