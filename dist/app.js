@@ -106,6 +106,51 @@ function resize(){
 }
 new ResizeObserver(resize).observe(hero);resize();
 if(direct){journey=selected=1;window.scrollTo({top:0,behavior:'instant'})}
+const bridge=$('bifrost'),flight=$('flight');
+let travelling=false;
+function travel(){
+ if(travelling||opening)return;
+ if(paused||reduced.matches||journey>=1.95){jump(2);return}
+ travelling=true;
+ const previous=document.documentElement.style.overflow;
+ document.documentElement.style.overflow='hidden';
+ bridge.hidden=false;
+ const skip=$('skipFlight');
+ skip.focus({preventScroll:true});
+ let landed=false,finished=false;
+ function land(){
+  if(landed)return;
+  landed=true;clearTimeout(snapTimer);
+  roomOnly=false;journey=selected=2;
+  window.scrollTo({top:tour.offsetTop+(direct?1:2)*stepHeight,behavior:'instant'});
+  renderWorkshop(2)
+ }
+ function keys(e){
+  e.stopImmediatePropagation();
+  if(e.key==='Escape')finish();
+  if(e.key==='Tab')e.preventDefault()
+ }
+ function finish(){
+  if(finished)return;
+  finished=true;clearTimeout(timeout);
+  flight.onended=flight.onerror=flight.ontimeupdate=null;
+  flight.pause();land();
+  document.documentElement.style.overflow=previous;
+  document.removeEventListener('keydown',keys,true);
+  bridge.classList.add('arrived');
+  setTimeout(()=>{
+   bridge.hidden=true;bridge.classList.remove('arrived');
+   travelling=false;projectData[0].el.focus({preventScroll:true})
+  },400)
+ }
+ const timeout=setTimeout(finish,5800);
+ document.addEventListener('keydown',keys,true);
+ skip.onclick=finish;
+ flight.currentTime=0;
+ flight.ontimeupdate=()=>{if(flight.currentTime>.35)land()};
+ flight.onended=flight.onerror=finish;
+ flight.play().catch(finish)
+}
 function jump(i){
  if(opening||document.body.classList.contains('opening-active'))return;
  if(entered&&i<1)i=1;
@@ -118,7 +163,7 @@ const dots=labels.map((label,i)=>{
 });
 $('enterPortal').onclick=()=>jump(1);$('next').onclick=()=>jump(selected+1);$('prev').onclick=()=>jump(selected-1);
 $('returnRoom').onclick=()=>jump(2);
-for(const a of document.querySelectorAll('a[href="#work"],a[href="#home"]'))a.onclick=e=>{e.preventDefault();jump(a.hash==='#home'?1:2)};
+for(const a of document.querySelectorAll('a[href="#work"],a[href="#home"]'))a.onclick=e=>{e.preventDefault();a.hash==='#home'?jump(1):travel()};
 document.querySelectorAll('a[href="#about"],a[href="#catalog"]').forEach(a=>a.addEventListener('click',()=>{roomOnly=false;unlockUntil=performance.now()+1200}));
 hero.addEventListener('pointermove',e=>{
  mx=clamp(2*e.clientX/w-1,-1,1);my=clamp(2*(e.clientY-hero.getBoundingClientRect().top)/h-1,-1,1)
@@ -131,6 +176,7 @@ document.addEventListener('keydown',e=>{
 for(const [i,p] of projectData.entries()){
  const el=document.createElement('button');el.className='film-screen';
  el.innerHTML='<img class="category-cover" alt="" src="assets/cover-'+i+'.jpg"><span class="scan"></span><span class="caption">'+p.name+'</span><span class="view-icon" aria-hidden="true"></span>';
+ el.style.setProperty('--order','"0'+(i+1)+'"');
  p.el=el;
  el.onclick=()=>{if(active===i){const id=p.selectedFilm||p.id;openPlayer('assets/'+id+'.mp4',p.name+' — '+films[id].title,false,el)}else jump(i+3)};
  $('displays').append(el)
@@ -160,6 +206,8 @@ function renderWorkshop(j){
  const grid=ease(j-1),focus=ease(j-2),index=clamp(j-3,0,3);
 
  const overview=0;
+ $('realm').style.opacity=grid*(1-.65*focus);
+ hero.classList.toggle('gates',grid>.4&&focus<.45);
 
  $('exhibition').inert=j<.9;bar.hidden=j<1.55;intro.hidden=true;intro.style.opacity=overview;intro.inert=overview<.45;
  $('galleryHeading').style.opacity=ease((j-1.42)*2.1)*(1-ease((j-2)*2.35));
@@ -186,7 +234,7 @@ function renderWorkshop(j){
    el.classList.toggle('large',focus>.5);
    el.setAttribute('aria-label',(active===i?'Play ':'Explore ')+p.name)
  }
- exhibition(w,h,j,px,py,paused);
+ if(j<1.99&&!travelling)exhibition(w,h,j,px,py,paused);
 }
 let snapTimer;
 // Only a deliberate tap on the backdrop dismisses a category.

@@ -154,3 +154,22 @@
 #done{padding:0;width:38px;font-size:21px}
 .camera-controls{gap:6px}
 @media(max-width:660px){#cameraBar{flex-direction:column}#cameraHint{font-size:12px;text-align:center}}
+#bifrost{position:fixed;inset:0;z-index:2147483646;background:#fff4de;overflow:hidden;touch-action:none;animation:ignite .16s ease-out;transition:opacity .39s ease-out}
+#bifrost[hidden]{display:none}
+#flight{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+#bifrost.arrived{opacity:0}
+#skipFlight{position:absolute;right:3%;top:5%;height:44px;width:44px;background:#090e1880;border:1px solid #fff6;border-radius:50%;color:white;font-size:26px}
+@keyframes ignite{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+#realm{position:absolute;inset:0;background:linear-gradient(#02081588,transparent 35%,#02081822 75%,#03061388),url(assets/realm.webp) center/cover;opacity:0}
+.walk #galleryHeading{font:normal min(5.7vh,7.5vw)/1 Georgia,serif;letter-spacing:.05em;text-align:center;top:17%}
+#galleryHeading small{display:block;font:normal .29em/2 Georgia,serif;letter-spacing:.4em;color:#ffe5ac}
+#galleryHeading em{color:#f4c783;font-style:normal}
+.gates .film-screen{border-radius:50% 50% 0 0 / 30% 30% 0 0;border:clamp(3px,.45vw,9px) ridge #d7a555;outline:1px solid #ffe4a8;box-shadow:0 0 0 4px #23190f,0 0 0 6px #a57537,0 16px 26px #000a;-webkit-box-reflect:below 7px linear-gradient(transparent 84%,#fff3)}
+.gates .film-screen:is(:hover,:focus-visible){outline:3px solid #fff0b2;box-shadow:0 0 28px #f5b654ac}
+.gates .film-screen img{transition:transform .6s}
+.gates .film-screen:hover img{transform:scale(1.07)}
+.gates .scan{background:linear-gradient(transparent 48%,#0b070288 68%,#090501 100%);box-shadow:inset 0 0 0 3px #fad79599;border-radius:inherit}
+.gates .caption{left:2%;right:2%;bottom:6%;font:normal min(1.46vw,2.46vh)/1.08 Georgia,serif;text-align:center;letter-spacing:.025em}
+.gates .caption:before{content:var(--order);width:2em;height:auto;margin:0 auto .42em;background:none;color:#f9d58e;border-bottom:1px solid;padding-bottom:.2em;font-size:.81em}
+@media(max-aspect-ratio:94/100){.gates .caption{font-size:min(3.15vw,1.75vh)}.walk #galleryHeading{top:15%}.gates .film-screen{-webkit-box-reflect:unset}}
+@media(prefers-reduced-motion:reduce){.gates .film-screen:hover img{transform:none}}
