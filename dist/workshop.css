@@ -154,13 +154,15 @@
 #done{padding:0;width:38px;font-size:21px}
 .camera-controls{gap:6px}
 @media(max-width:660px){#cameraBar{flex-direction:column}#cameraHint{font-size:12px;text-align:center}}
-body:after{content:"";position:fixed;inset:0;pointer-events:none;z-index:2147483645;background:#000;opacity:var(--storm-dim,0)}
-#bifrost{position:fixed;inset:0;z-index:2147483646;background:black;mix-blend-mode:screen;overflow:hidden;touch-action:none;transition:opacity .1s}
+#bifrost{display:contents}
 #bifrost[hidden]{display:none}
-#flight{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:auto;max-width:none;height:100%;display:block;pointer-events:none}
-#bifrost.arrived{opacity:0}
-#bifrost #skipFlight{z-index:2;color:white}
-@media(max-aspect-ratio:1/1){#flight{transform:translateX(-47%) scaleX(.76)}}
+#screenPass,#normalPass{position:fixed;inset:0;z-index:2147483645;overflow:hidden;background:black;touch-action:none;opacity:0}
+#screenPass{mix-blend-mode:screen}
+#normalPass{mix-blend-mode:normal;z-index:2147483646}
+#flight,#beamCopy{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:auto;max-width:none;height:100%;display:block;pointer-events:none}
+#bifrost #skipFlight{position:fixed;z-index:2147483647;color:white}
+#bifrost.arrived #skipFlight{visibility:hidden}
+@media(max-aspect-ratio:1/1){#flight,#beamCopy{transform:translateX(-47%) scaleX(.76)}}
 #skipFlight{position:absolute;right:3%;top:5%;height:44px;width:44px;background:#090e1880;border:1px solid #fff6;border-radius:50%;color:white;font-size:26px}
 #realm{position:absolute;inset:0;background:linear-gradient(#02081588,transparent 35%,#02081822 75%,#03061388),url(assets/realm.webp) center/cover;opacity:0}
 .walk #galleryHeading{font:normal min(5.7vh,7.5vw)/1 Georgia,serif;letter-spacing:.05em;text-align:center;top:17%}

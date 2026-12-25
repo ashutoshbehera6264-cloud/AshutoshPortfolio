@@ -118,13 +118,25 @@ function travel(){
  const skip=$('skipFlight');
  skip.focus({preventScroll:true});
  let landed=false,finished=false,frame;
- const root=document.documentElement;
+ const screen=$('screenPass'),normal=$('normalPass'),copy=$('beamCopy');
+ const ctx=copy.getContext('2d',{alpha:false});
+ let lastFrame=-1;
  function expose(t){
-  // Fade only the scenery. The beam remains continuous across the cut.
-  const blackout=ease((t-.44)/.44)*(1-ease((t-1.16)/.56));
-  root.style.setProperty('--storm-dim',blackout);
-  flight.style.opacity=1-ease((t-2.7)/1.3);
-  if(t>=1)land()
+  // Crossfade identical frames: opaque Normal over Screen, then reverse.
+  // Only fade the Screen pass after Normal has completely cleared.
+  const mix=ease((t-.42)/.64)*(1-ease((t-1.52)/.58));
+  const alpha=ease(t/.18)*(1-ease((t-2.16)/1.76));
+  screen.style.opacity=alpha;
+  if(ctx&&mix>0&&flight.readyState>=2){
+   if(copy.width!==flight.videoWidth||copy.height!==flight.videoHeight){
+    copy.width=flight.videoWidth;copy.height=flight.videoHeight
+   }
+   const current=Math.floor(flight.currentTime*25);
+   if(current!==lastFrame){ctx.drawImage(flight,0,0);lastFrame=current}
+  }
+  normal.style.opacity=ctx?mix:0;
+  screen.style.mixBlendMode=!ctx&&mix>.5?'normal':'screen';
+  if(t>=1.28)land()
  }
  function land(){
   if(landed)return;
@@ -145,19 +157,22 @@ function travel(){
   flight.pause();land();
   document.documentElement.style.overflow=previous;
   document.removeEventListener('keydown',keys,true);
-  root.style.removeProperty('--storm-dim');
+  normal.style.opacity=screen.style.opacity=0;
   bridge.classList.add('arrived');
   setTimeout(()=>{
-   bridge.hidden=true;bridge.classList.remove('arrived');
+   bridge.hidden=true;bridge.classList.remove('arrived');copy.width=copy.height=1;
    travelling=false;projectData[0].el.focus({preventScroll:true})
   },100)
  }
  const timeout=setTimeout(finish,7000);
  document.addEventListener('keydown',keys,true);
  skip.onclick=finish;
- function animate(){
+ let epoch;
+ function animate(now){
   if(finished)return;
-  expose(flight.currentTime);
+  const media=flight.currentTime;
+  if(!media||flight.paused||flight.readyState<3||epoch===undefined||Math.abs(now-epoch-media*1000)>65)epoch=now-media*1000;
+  expose((now-epoch)/1000);
   frame=requestAnimationFrame(animate)
  }
  flight.currentTime=0;
