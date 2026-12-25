@@ -154,17 +154,10 @@
 #done{padding:0;width:38px;font-size:21px}
 .camera-controls{gap:6px}
 @media(max-width:660px){#cameraBar{flex-direction:column}#cameraHint{font-size:12px;text-align:center}}
-body:after{content:"";position:fixed;inset:0;pointer-events:none;z-index:2147483645;background:#010613;opacity:var(--storm-dim,0)}
+body:after{content:"";position:fixed;inset:0;pointer-events:none;z-index:2147483645;background:#000;opacity:var(--storm-dim,0)}
 #bifrost{position:fixed;inset:0;z-index:2147483646;background:black;mix-blend-mode:screen;overflow:hidden;touch-action:none;transition:opacity .1s}
 #bifrost[hidden]{display:none}
 #flight{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:auto;max-width:none;height:100%;display:block;pointer-events:none}
-#bifrost:before,#bifrost:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1}
-.in-transit :is(.masthead,#cameraBar,.tour-footer,#galleryHeading){opacity:var(--hud,0)!important;pointer-events:none}
-.in-transit :is(#realm,#roomMesh,#displays){will-change:transform;transform-origin:center}
-#transit{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:screen}
-#flight{transform-origin:47% 56%;mask-image:linear-gradient(90deg,transparent,#000 12% 88%,transparent)}
-#bifrost:before{background:radial-gradient(ellipse 48% 12% at 48% 91%,#b2f5ff99,transparent),linear-gradient(90deg,transparent 25%,#7adfff36 47%,transparent 75%);opacity:var(--ground,0)}
-#bifrost:after{background:radial-gradient(ellipse at 48% 58%,white 8%,#effdff 48%,#c7eaff);opacity:var(--burst,0)}
 #bifrost.arrived{opacity:0}
 #bifrost #skipFlight{z-index:2;color:white}
 @media(max-aspect-ratio:1/1){#flight{transform:translateX(-47%) scaleX(.76)}}

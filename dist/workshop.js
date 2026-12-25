@@ -107,12 +107,10 @@ const shots=[
   if(!enabled||bar.contains(e.target))return;
   e.preventDefault();shift(clamp(e.deltaY*(e.deltaMode?16:1)*.006,-1.45,1.45),0)
  },{passive:false});
- let takeoff=null;
- return (w,h,j,px,py,paused,lift=null)=>{
-  if(lift===null&&takeoff){eye=pose(0);takeoff=null}
+ return (w,h,j,px,py,paused)=>{
   const now=performance.now(),dt=Math.min(.08,(now-previous)/1000);previous=now;
   if(enabled&&Math.abs(j-1)>.055){exit(false);hero.classList.remove('hit')}
-  if(lift===null&&!enabled&&shown&&Math.abs(j-1)<.012&&ready){
+  if(!enabled&&shown&&Math.abs(j-1)<.012&&ready){
    enabled=true;hero.classList.add('looking');bar.hidden=false
   }
   if(!ready)return;
@@ -129,15 +127,6 @@ const shots=[
     desired[4]-=.103*depth;desired[5]-=4*depth;
     if(gpu&&!paused&&j>.83){desired[0]+=px*.29;desired[1]+=py*.1;desired[3]-=px*.026}
     if(w/h<.94)desired[5]+=6;
-  }
-  if(lift!==null){
-   takeoff??=eye.slice();
-   desired=takeoff.slice();
-   desired[0]+=Math.sin(takeoff[3])*lift*.8;
-   desired[2]-=Math.cos(takeoff[3])*lift*.8;
-   desired[1]+=lift*(4.75-takeoff[1]);
-   desired[4]+=(.92-takeoff[4])*lift;
-   desired[5]+=lift*16;
   }
   let moving=false;
   for(let i=0;i<6;i++){
