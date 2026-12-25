@@ -55,7 +55,7 @@ function shaftHaze(X,Y,Z,dx,dy,dz,depth,beam){
  return strength*visible*profile*clamp(h*6,0,1)*clamp((4.85-h)*.75,0,1)/(1+.53*h)
 }
 // Project a storm beyond the glazing. Both mirror passes use the same exposure.
-let strikes,flash=0,strike=0;
+let beam=null,strikes,flash=0,strike=0;
 const stormW=2560,stormH=800;
 function weatherLayer(index){
  const w=stormW,h=stormH,sea=348;
@@ -192,7 +192,7 @@ self.onmessage=async ({data})=>{
    await init();return
   }
   setPower(data.cue??8);updateArm(data.robot??-1);spinRings(data.spin||0);
-  flash=data.flash||0;if(flash)strike=data.strike;eye=data.eye;need=data.moving;innerWidth=data.w;innerHeight=data.h;devicePixelRatio=data.dpr;
+  beam=data.beam;flash=data.flash||0;if(flash)strike=data.strike;eye=data.eye;need=data.moving;innerWidth=data.w;innerHeight=data.h;devicePixelRatio=data.dpr;
   paint();
   const frame=canvas.transferToImageBitmap();
   postMessage({frame},[frame]);
@@ -345,6 +345,7 @@ async function software(g,ab,start,slice){
     const on=lights[zone(pos[i],pos[i+2])];
     const gain=em?on:floor?(.78+.22*lights[0]):(.48+.52*on);
     h*=.55+.45*on;
+    if(beam&&!em)h+=beam[2]*118/(1+.35*((pos[i]-beam[0])**2+(pos[i+2]-beam[1])**2));
     if(flash&&!em)h+=flash*(d.spill?d.spill[i/3]:windowSpill(pos,n,i,metal));
     color[i]=Math.max(0,base[i]*gain+h*.89);color[i+1]=Math.max(0,base[i+1]*gain+h*.96);color[i+2]=Math.max(0,base[i+2]*gain+h*1.09)
    }
@@ -596,6 +597,7 @@ async function init(){
  in vec3 p,n;in vec2 uv;in vec4 illum;
  uniform vec3 eye,col,emit;
  uniform float metal,rough,mirror,flash;
+ uniform vec3 bridge;
  uniform int mode;
  uniform float cueLevel[8],screenGain;
  float zonePower(){
@@ -718,6 +720,12 @@ async function init(){
   float sheen=pow(max(0.,dot(D,windowDir)),9.);
   vec3 spill=flash*reach*vec3(.38,.58,1.)*(.16+.84*falloff)*
    (body*(.14+.82*max(0.,dot(N,windowDir)))+F*(sky*.7+sheen*1.25)+.028);
+  if(bridge.z>0.){
+   vec3 axis=vec3(bridge.x,clamp(p.y,.42,4.6),bridge.y)-p;
+   vec3 L=axis*inversesqrt(.0001+dot(axis,axis));
+   float shine=pow(max(0.,dot(D,L)),10.);
+   spill+=vec3(.28,.7,1.)*bridge.z*(body*(.19+max(dot(N,L),0.))+F*shine*4.+.06)/(1.+.28*dot(axis,axis));
+  }
   vec3 rgb=filmic(((.145+.1*cueLevel[0])*lit+spill+beams*(.27+1.02*falloff))*1.19);
   if(length(emit)>.01)rgb=pow(emit,vec3(.46))*1.29*zonePower();
   frag=vec4(rgb+haze()*(1.-rgb),1.);
@@ -782,6 +790,7 @@ async function init(){
  let lens=1/Math.tan(Math.min(91,f+Math.max(0,1.52-W/H)*36)*Math.PI/360);gl.uniform2f(u('lens'),lens*H/W,lens);
  const night=weather[0],bolt=weather[1+strike];
  gl.uniform1fv(u('cueLevel[0]'),lights);
+ gl.uniform3fv(u('bridge'),beam||[0,0,0]);
  gl.uniform1f(u('flash'),flash);
  if(arcs.length){
   gl.bindBuffer(gl.ARRAY_BUFFER,particles);

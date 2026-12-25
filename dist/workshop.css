@@ -167,3 +167,15 @@
 .gates .caption:before{content:var(--order);width:2em;height:auto;margin:0 auto .42em;background:none;color:#f9d58e;border-bottom:1px solid;padding-bottom:.2em;font-size:.81em}
 @media(max-aspect-ratio:94/100){.gates .caption{font-size:min(3.15vw,1.75vh)}.walk #galleryHeading{top:15%}.gates .film-screen{-webkit-box-reflect:unset}}
 @media(prefers-reduced-motion:reduce){.gates .film-screen:hover img{transform:none}}
+
+/* Keep the actual room and gallery visible through the edges of the beam. */
+#passage{position:fixed;inset:0;z-index:2147483645;overflow:hidden;touch-action:none;overscroll-behavior:none}
+#passage[hidden],#passage [hidden]{display:none!important}
+#passage:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 82%,#a3dcff60 0%,#277edc18 30%,#020612ac 77%);opacity:var(--energy,0)}
+#bridgeSky{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#passage.backup{background:rgba(5,12,30,var(--veil,0));mix-blend-mode:normal}
+#beamBackup{position:absolute;bottom:0;left:50%;height:100%;width:auto;max-width:none;pointer-events:none;transform-origin:47% 70%;mix-blend-mode:screen}
+#skipPassage{position:absolute;right:max(3vw,env(safe-area-inset-right));top:max(3vh,env(safe-area-inset-top));height:44px;width:44px;display:grid;place-items:center;color:#fff;border-radius:50%;border:1px solid #ffebb87a;background:#050c1999;cursor:pointer}
+#skipPassage:is(:hover,:focus-visible){border-color:white;background:#0b1f35}
+.crossing :is(.masthead,.tour-footer,#galleryHeading,#cameraBar){opacity:var(--controls,0)!important;pointer-events:none}
+.crossing :is(#realm,#displays){transform-origin:50% 80%;will-change:transform}

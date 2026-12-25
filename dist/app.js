@@ -106,14 +106,107 @@ function resize(){
 }
 new ResizeObserver(resize).observe(hero);resize();
 if(direct){journey=selected=1;window.scrollTo({top:0,behavior:'instant'})}
+// The gallery is mounted while the light field is opaque. No video seeks or
+// scroll interpolation on the critical frame.
+let inFlight=false,paintFlight;
+const passage=$('passage'),sky=$('bridgeSky'),skipPassage=$('skipPassage');
+function preparePassage(){
+ if(paintFlight||reduced.matches||inFlight)return;
+ try{paintFlight=createFlight(sky)}catch{paintFlight=null}
+}
+if('requestIdleCallback' in window)requestIdleCallback(preparePassage,{timeout:3500});
+else setTimeout(preparePassage,1800);
 function openWork(){
+ if(opening||inFlight)return;
+ clearTimeout(snapTimer);
+ if(paused||reduced.matches||journey>1.45||!inView){showGallery();projectData[0].el.focus({preventScroll:true});return}
+ preparePassage();
+ inFlight=true;
+ const root=document.documentElement,scene=$('realm'),gates=$('displays');
+ const previous=root.style.overflow;
+ root.style.overflow='hidden';
+ root.classList.add('crossing');
+ passage.hidden=false;
+ skipPassage.focus({preventScroll:true});
+ let frame,epoch,landed=false,finished=false,previousFrame=0,slow=0,quality=1;
+ const backup=$('beamBackup');
+ // No additional player is loaded unless WebGL cannot start.
+ function useBackup(){
+  sky.hidden=true;backup.hidden=false;passage.classList.add('backup');
+  backup.src='assets/bifrost-beam.mp4';
+  backup.play().catch(()=>{backup.hidden=true});
+ }
+ sky.hidden=false;
+ if(!paintFlight)useBackup();
+ function land(){
+  if(landed)return;
+  landed=true;mx=my=px=py=0;
+  showGallery()
+ }
+ function stop(){
+  if(finished)return;
+  finished=true;cancelAnimationFrame(frame);clearTimeout(watchdog);
+  document.removeEventListener('keydown',keys,true);
+  if(backup.hasAttribute('src')){
+   backup.pause();backup.removeAttribute('src');backup.load();backup.hidden=true
+  }
+  land();
+  root.style.overflow=previous;
+  root.classList.remove('crossing');
+  root.style.removeProperty('--controls');
+  for(const node of [scene,gates])node.style.transform='';
+  passage.hidden=true;passage.classList.remove('backup');skipPassage.onclick=null;inFlight=false;
+  projectData[0].el.focus({preventScroll:true})
+ }
+ function keys(e){
+  e.stopImmediatePropagation();
+  if(e.key==='Escape'){e.preventDefault();stop()}
+  if(e.key==='Tab')e.preventDefault()
+ }
+ document.addEventListener('keydown',keys,true);
+ skipPassage.onclick=stop;
+ const watchdog=setTimeout(stop,5500);
+ function animate(now){
+  if(finished)return;
+  epoch??=now;
+  const t=(now-epoch)/1000;
+  if(t>=4||reduced.matches){stop();return}
+  if(previousFrame&&now-previousFrame>32&&quality===1&&++slow>=5)quality=.72;
+  previousFrame=now;
+  const rise=ease((t-.34)/.95);
+  const cover=ease((t-.76)/.51)*(1-ease((t-2.29)/.56));
+  const arrival=ease((t-2.23)/1.14);
+  const recoil=Math.sin(Math.PI*ease((t-2.83)/.54));
+  root.style.setProperty('--controls',1-ease(t/.25)+ease((t-3.34)/.61));
+  if(t<1.29)exhibition(w,h,1,0,0,false,{rise,light:ease((t-.28)/.22)});
+  if(t>=1.73)land();
+  if(landed){
+   // The distant horizon settles before the four foreground arches.
+   const fall=1-arrival;
+   scene.style.transform='translateY('+(-6*fall+.42*recoil)+'%) scale('+(1+.15*fall)+')';
+   gates.style.transform='translateY('+(-18*fall+1.32*recoil)+'%) scale('+(1+.32*fall)+')'
+  }
+  passage.style.setProperty('--veil',cover);
+  passage.style.setProperty('--energy',Math.sin(Math.PI*ease((t-.21)/1.1))+.65*recoil);
+  if(paintFlight){
+   try{paintFlight(t,quality)}
+   catch{paintFlight=null;useBackup()}
+  }
+  if(!paintFlight){
+   backup.style.opacity=ease(t/.16)*(1-ease((t-2.92)/1.08));
+   backup.style.transform='translateX(-47%) scale('+(1+cover*2)+')'
+  }
+  frame=requestAnimationFrame(animate)
+ }
+ frame=requestAnimationFrame(animate)
+}
+function showGallery(){
  if(opening)return;
  clearTimeout(snapTimer);
  roomOnly=false;
  journey=selected=2;
  window.scrollTo({top:tour.offsetTop+(direct?1:2)*stepHeight,behavior:'instant'});
  renderWorkshop(2);
- projectData[0].el.focus({preventScroll:true})
 }
 function jump(i){
  if(opening||document.body.classList.contains('opening-active'))return;
@@ -224,7 +317,7 @@ window.addEventListener('scroll',()=>{
  const entrance=tour.offsetTop+(direct?0:stepHeight);
  if(entered&&scrollY<entrance-1){window.scrollTo({top:entrance,behavior:'instant'});return}
  if(roomOnly&&!opening&&!hero.classList.contains('fallback')&&scrollY>tour.offsetTop+(direct?0:stepHeight)+2){window.scrollTo({top:tour.offsetTop+(direct?0:stepHeight),behavior:'instant'});return}
- if(opening||dialog.open||reduced.matches)return;
+ if(inFlight||opening||dialog.open||reduced.matches)return;
  snapTimer=setTimeout(()=>{
   const p=(scrollY-tour.offsetTop)/stepHeight+(direct?1:0);
   if(p>.05&&p<stopCount&&Math.abs(p-Math.round(p))>.015)jump(Math.max(1,Math.round(p)))
@@ -232,7 +325,7 @@ window.addEventListener('scroll',()=>{
 },{passive:true});
 function tick(now){
  requestAnimationFrame(tick);
- if(document.hidden||dialog.open||now-last<1000/45)return;
+ if(inFlight||document.hidden||dialog.open||now-last<1000/45)return;
  const dt=Math.min(100,now-last);last=now;
  const target=opening?0:clamp((scrollY-tour.offsetTop)/stepHeight+(direct?1:0),entered?1:0,stopCount);
  journey=paused||Math.abs(target-journey)<.001?target:lerp(journey,target,1-Math.exp(-dt/72));
