@@ -62,7 +62,7 @@ function weatherLayer(index){
  const layer=new OffscreenCanvas(w,h),c=layer.getContext('2d');
  let seed=12345+index*741;
  const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
- const x=[1760,1330,1040,1890][index];
+ const x=[1640,1580,1780,1700][index];
  if(index<0){
   const bg=c.createLinearGradient(0,0,0,sea);
   bg.addColorStop(0,'#050917');bg.addColorStop(.64,'#182237');bg.addColorStop(1,'#586780');
@@ -70,7 +70,7 @@ function weatherLayer(index){
  }else{
   c.fillStyle='black';c.fillRect(0,0,w,h);
   const glow=c.createRadialGradient(x,220,0,x,220,550);
-  glow.addColorStop(0,'#b3cbff');glow.addColorStop(.35,'#506fac');glow.addColorStop(1,'#10172c');
+  glow.addColorStop(0,'#6585bc');glow.addColorStop(.35,'#344978');glow.addColorStop(1,'#10172c');
   c.fillStyle=glow;c.fillRect(0,0,w,sea)
  }
  // Layered, uneven storm clouds.
@@ -88,8 +88,16 @@ function weatherLayer(index){
   // Align the foot of each bolt with its reflection at the horizon.
   c.save();
   c.globalCompositeOperation='lighter';
-  c.drawImage(strikes,index%2*640,(index>>1)*360,640,360,
-   x-[300,230,455,330][index],-22,640,390);
+  // Place the main arc within the entrance sightline. A smaller branch
+  // covers the side panes when the camera turns toward the windows.
+  function bolt(i,foot,scale,alpha){
+   const offset=[300,230,455,330][i]*scale*460/640;
+   c.globalAlpha=alpha;
+   c.drawImage(strikes,i%2*640,(i>>1)*360,640,360,
+    foot-offset,sea-218*scale,460*scale,230*scale)
+  }
+  for(const dx of [-1.5,0,1.5])bolt(index,x+dx,.96,dx===0?1:.42);
+  bolt((index+2)%4,[1190,1010,1340,1120][index],.76,.85);
   c.restore()
  }else if(index>=0){
   function fork(a,b,endX,endY,weight){

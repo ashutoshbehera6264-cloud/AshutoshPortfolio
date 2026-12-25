@@ -36,7 +36,7 @@ const shots=[
   console.warn('Using the workshop render on this device.');
  }
  try{
-  worker=new Worker('studio-worker.js?v=stormcache1');
+  worker=new Worker('studio-worker.js?v=stormcache2');
   worker.onmessage=({data})=>{
     if(data.status==='error'){console.warn(data.message);fail();return}
     if(data.status==='ready'){gpu=data.gpu;ready=true;return}
@@ -142,20 +142,20 @@ const shots=[
    powerTick=now;
   }
   const cue=Math.round(power*24)/24;
-  // Four widely spaced, single-pulse strikes. Idle between events.
+  // Four distinct single strikes, 2.1–2.7 seconds apart.
   // Limit time jumps on slow renders so camera motion cannot skip a strike.
   const animateStorm=!paused&&!reduced.matches&&j>.05;
-  if(animateStorm&&stormTick)stormTime=(stormTime+Math.min(.12,(now-stormTick)/1000))%26;
+  if(animateStorm&&stormTick)stormTime=(stormTime+Math.min(.12,(now-stormTick)/1000))%9.6;
   stormTick=animateStorm?now:0;
   const time=stormTime;
   let flash=0,strike=0;
   if(animateStorm){
-   for(const [i,start] of [2,8.6,14,21.8].entries()){
+   for(const [i,start] of [.65,2.95,5.65,7.75].entries()){
     const t=time-start;
-    if(t>=0&&t<1.65){
+    if(t>=0&&t<1.25){
      strike=i;
-     const rise=Math.min(1,t/.16);
-     flash=rise*rise*(3-2*rise)*Math.exp(-Math.max(0,t-.16)*3.25)*Math.min(1,(1.65-t)/.25)
+     const rise=Math.min(1,t/.11);
+     flash=rise*rise*(3-2*rise)*Math.exp(-Math.max(0,t-.31)*4.6)*Math.min(1,(1.25-t)/.25)
     }
    }
   }
