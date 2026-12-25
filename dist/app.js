@@ -106,80 +106,14 @@ function resize(){
 }
 new ResizeObserver(resize).observe(hero);resize();
 if(direct){journey=selected=1;window.scrollTo({top:0,behavior:'instant'})}
-const bridge=$('bifrost'),flight=$('flight');
-let travelling=false;
-function travel(){
- if(travelling||opening)return;
- if(paused||reduced.matches||journey>=1.95){jump(2);return}
- travelling=true;
- const previous=document.documentElement.style.overflow;
- document.documentElement.style.overflow='hidden';
- bridge.hidden=false;
- const skip=$('skipFlight');
- skip.focus({preventScroll:true});
- let landed=false,finished=false,frame;
- const screen=$('screenPass'),normal=$('normalPass'),copy=$('beamCopy');
- const ctx=copy.getContext('2d',{alpha:false});
- let lastFrame=-1;
- function expose(t){
-  // Crossfade identical frames: opaque Normal over Screen, then reverse.
-  // Only fade the Screen pass after Normal has completely cleared.
-  const mix=ease((t-.42)/.64)*(1-ease((t-1.52)/.58));
-  const alpha=ease(t/.18)*(1-ease((t-2.16)/1.76));
-  screen.style.opacity=alpha;
-  if(ctx&&mix>0&&flight.readyState>=2){
-   if(copy.width!==flight.videoWidth||copy.height!==flight.videoHeight){
-    copy.width=flight.videoWidth;copy.height=flight.videoHeight
-   }
-   const current=Math.floor(flight.currentTime*25);
-   if(current!==lastFrame){ctx.drawImage(flight,0,0);lastFrame=current}
-  }
-  normal.style.opacity=ctx?mix:0;
-  screen.style.mixBlendMode=!ctx&&mix>.5?'normal':'screen';
-  if(t>=1.28)land()
- }
- function land(){
-  if(landed)return;
-  landed=true;clearTimeout(snapTimer);
-  roomOnly=false;journey=selected=2;
-  window.scrollTo({top:tour.offsetTop+(direct?1:2)*stepHeight,behavior:'instant'});
-  renderWorkshop(2)
- }
- function keys(e){
-  e.stopImmediatePropagation();
-  if(e.key==='Escape')finish();
-  if(e.key==='Tab')e.preventDefault()
- }
- function finish(){
-  if(finished)return;
-  finished=true;clearTimeout(timeout);cancelAnimationFrame(frame);
-  flight.onended=flight.onerror=flight.ontimeupdate=null;
-  flight.pause();land();
-  document.documentElement.style.overflow=previous;
-  document.removeEventListener('keydown',keys,true);
-  normal.style.opacity=screen.style.opacity=0;
-  bridge.classList.add('arrived');
-  setTimeout(()=>{
-   bridge.hidden=true;bridge.classList.remove('arrived');copy.width=copy.height=1;
-   travelling=false;projectData[0].el.focus({preventScroll:true})
-  },100)
- }
- const timeout=setTimeout(finish,7000);
- document.addEventListener('keydown',keys,true);
- skip.onclick=finish;
- let epoch;
- function animate(now){
-  if(finished)return;
-  const media=flight.currentTime;
-  if(!media||flight.paused||flight.readyState<3||epoch===undefined||Math.abs(now-epoch-media*1000)>65)epoch=now-media*1000;
-  expose((now-epoch)/1000);
-  frame=requestAnimationFrame(animate)
- }
- flight.currentTime=0;
- expose(0);
- flight.onended=flight.onerror=finish;
- flight.play().catch(finish);
- frame=requestAnimationFrame(animate)
+function openWork(){
+ if(opening)return;
+ clearTimeout(snapTimer);
+ roomOnly=false;
+ journey=selected=2;
+ window.scrollTo({top:tour.offsetTop+(direct?1:2)*stepHeight,behavior:'instant'});
+ renderWorkshop(2);
+ projectData[0].el.focus({preventScroll:true})
 }
 function jump(i){
  if(opening||document.body.classList.contains('opening-active'))return;
@@ -193,7 +127,7 @@ const dots=labels.map((label,i)=>{
 });
 $('enterPortal').onclick=()=>jump(1);$('next').onclick=()=>jump(selected+1);$('prev').onclick=()=>jump(selected-1);
 $('returnRoom').onclick=()=>jump(2);
-for(const a of document.querySelectorAll('a[href="#work"],a[href="#home"]'))a.onclick=e=>{e.preventDefault();a.hash==='#home'?jump(1):travel()};
+for(const a of document.querySelectorAll('a[href="#work"],a[href="#home"]'))a.onclick=e=>{e.preventDefault();a.hash==='#home'?jump(1):openWork()};
 document.querySelectorAll('a[href="#about"],a[href="#catalog"]').forEach(a=>a.addEventListener('click',()=>{roomOnly=false;unlockUntil=performance.now()+1200}));
 hero.addEventListener('pointermove',e=>{
  mx=clamp(2*e.clientX/w-1,-1,1);my=clamp(2*(e.clientY-hero.getBoundingClientRect().top)/h-1,-1,1)
@@ -264,7 +198,7 @@ function renderWorkshop(j){
    el.classList.toggle('large',focus>.5);
    el.setAttribute('aria-label',(active===i?'Play ':'Explore ')+p.name)
  }
- if(j<1.99&&!travelling)exhibition(w,h,j,px,py,paused);
+ if(j<1.99)exhibition(w,h,j,px,py,paused);
 }
 let snapTimer;
 // Only a deliberate tap on the backdrop dismisses a category.
