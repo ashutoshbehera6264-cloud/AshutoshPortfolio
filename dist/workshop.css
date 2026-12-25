@@ -156,7 +156,8 @@
 @media(max-width:660px){#cameraBar{flex-direction:column}#cameraHint{font-size:12px;text-align:center}}
 #bifrost{position:fixed;inset:0;z-index:2147483646;background:#fff4de;overflow:hidden;touch-action:none;animation:ignite .16s ease-out;transition:opacity .39s ease-out}
 #bifrost[hidden]{display:none}
-#flight{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+#rainbow[hidden],#flight[hidden]{display:none}
+#rainbow,#flight{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
 #bifrost.arrived{opacity:0}
 #skipFlight{position:absolute;right:3%;top:5%;height:44px;width:44px;background:#090e1880;border:1px solid #fff6;border-radius:50%;color:white;font-size:26px}
 @keyframes ignite{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}

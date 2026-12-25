@@ -107,7 +107,7 @@ function resize(){
 new ResizeObserver(resize).observe(hero);resize();
 if(direct){journey=selected=1;window.scrollTo({top:0,behavior:'instant'})}
 const bridge=$('bifrost'),flight=$('flight');
-let travelling=false;
+let travelling=false,drawBridge;
 function travel(){
  if(travelling||opening)return;
  if(paused||reduced.matches||journey>=1.95){jump(2);return}
@@ -117,7 +117,9 @@ function travel(){
  bridge.hidden=false;
  const skip=$('skipFlight');
  skip.focus({preventScroll:true});
- let landed=false,finished=false;
+ let landed=false,finished=false,frame;
+ const canvas=$('rainbow');
+ canvas.hidden=false;flight.hidden=true;
  function land(){
   if(landed)return;
   landed=true;clearTimeout(snapTimer);
@@ -132,7 +134,7 @@ function travel(){
  }
  function finish(){
   if(finished)return;
-  finished=true;clearTimeout(timeout);
+  finished=true;clearTimeout(timeout);cancelAnimationFrame(frame);
   flight.onended=flight.onerror=flight.ontimeupdate=null;
   flight.pause();land();
   document.documentElement.style.overflow=previous;
@@ -143,13 +145,33 @@ function travel(){
    travelling=false;projectData[0].el.focus({preventScroll:true})
   },400)
  }
- const timeout=setTimeout(finish,5800);
+ const timeout=setTimeout(finish,11000);
  document.addEventListener('keydown',keys,true);
  skip.onclick=finish;
- flight.currentTime=0;
- flight.ontimeupdate=()=>{if(flight.currentTime>.35)land()};
- flight.onended=flight.onerror=finish;
- flight.play().catch(finish)
+ function fallback(elapsed){
+  canvas.hidden=true;flight.hidden=false;
+  flight.currentTime=elapsed*3.5/8;
+  flight.playbackRate=3.5/8;
+  flight.ontimeupdate=()=>{if(flight.currentTime>.35)land()};
+  flight.onended=flight.onerror=finish;
+  flight.play().catch(finish)
+ }
+ let start;
+ function animate(now){
+  if(finished)return;
+  start??=now;
+  const seconds=Math.min(8,(now-start)/1000);
+  if(seconds>.35)land();
+  try{
+   drawBridge??=createFlight(canvas);
+   drawBridge(seconds)
+  }catch{
+   drawBridge=null;fallback(seconds);return
+  }
+  if(seconds>=8)finish();
+  else frame=requestAnimationFrame(animate)
+ }
+ frame=requestAnimationFrame(animate)
 }
 function jump(i){
  if(opening||document.body.classList.contains('opening-active'))return;
