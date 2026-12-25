@@ -116,25 +116,40 @@ function preparePassage(){
 }
 if('requestIdleCallback' in window)requestIdleCallback(preparePassage,{timeout:3500});
 else setTimeout(preparePassage,1800);
-function openWork(){
+function beamPath(t,x,y,aspect){
+ // Hit the exact link position, hold briefly, then follow the same column down and back up.
+ const entry=lerp(-.05,y,ease(t/.28));
+ const follow=ease((t-.46)/.85);
+ const release=ease((t-3.04)/.90);
+ const head=lerp(lerp(lerp(entry,1.12,follow),.83,ease((t-2.26)/.56)),-.12,release);
+ const expand=ease((t-.84)/.80)*(1-ease((t-2.08)/.80));
+ const narrow=(.026+.245*ease((t-.28)/.62))*Math.min(1,aspect*1.25);
+ const radius=lerp(narrow,2*aspect*Math.max(x,1-x)*1.6,expand)*(1-.69*release);
+ const cover=ease((t-1.21)/.36)*(1-ease((t-2.16)/.41));
+ return {head,radius,cover}
+}
+function openWork(event){
  if(opening||inFlight)return;
  clearTimeout(snapTimer);
  if(paused||reduced.matches||journey>1.45||!inView){showGallery();projectData[0].el.focus({preventScroll:true});return}
+ const rect=event.currentTarget.getBoundingClientRect();
+ const pointer=event.detail>0||!!event.pointerType;
+ const x=clamp((pointer?event.clientX:rect.left+rect.width/2)/innerWidth,0,1);
+ const y=clamp((pointer?event.clientY:rect.top+rect.height/2)/innerHeight,0,1);
  preparePassage();
  inFlight=true;
  const root=document.documentElement,scene=$('realm'),gates=$('displays');
  const previous=root.style.overflow;
  root.style.overflow='hidden';
+ root.style.setProperty('--beam-x',100*x+'%');
  root.classList.add('crossing');
  passage.hidden=false;
  skipPassage.focus({preventScroll:true});
  let frame,epoch,landed=false,finished=false,previousFrame=0,slow=0,quality=1;
  const backup=$('beamBackup');
- // No additional player is loaded unless WebGL cannot start.
+ // Use the same coordinates and timing for the CSS fallback.
  function useBackup(){
-  sky.hidden=true;backup.hidden=false;passage.classList.add('backup');
-  backup.src='assets/bifrost-beam.mp4';
-  backup.play().catch(()=>{backup.hidden=true});
+  sky.hidden=true;backup.hidden=false;passage.classList.add('backup')
  }
  sky.hidden=false;
  if(!paintFlight)useBackup();
@@ -147,13 +162,12 @@ function openWork(){
   if(finished)return;
   finished=true;cancelAnimationFrame(frame);clearTimeout(watchdog);
   document.removeEventListener('keydown',keys,true);
-  if(backup.hasAttribute('src')){
-   backup.pause();backup.removeAttribute('src');backup.load();backup.hidden=true
-  }
+  backup.hidden=true;
   land();
   root.style.overflow=previous;
   root.classList.remove('crossing');
   root.style.removeProperty('--controls');
+  root.style.removeProperty('--beam-x');
   for(const node of [scene,gates])node.style.transform='';
   passage.hidden=true;passage.classList.remove('backup');skipPassage.onclick=null;inFlight=false;
   projectData[0].el.focus({preventScroll:true})
@@ -173,12 +187,12 @@ function openWork(){
   if(t>=4||reduced.matches){stop();return}
   if(previousFrame&&now-previousFrame>32&&quality===1&&++slow>=5)quality=.72;
   previousFrame=now;
-  const rise=ease((t-.34)/.95);
-  const cover=ease((t-.76)/.51)*(1-ease((t-2.29)/.56));
+  const rise=ease((t-.65)/.98);
+  const {head,radius,cover}=beamPath(t,x,y,innerWidth/innerHeight);
   const arrival=ease((t-2.23)/1.14);
   const recoil=Math.sin(Math.PI*ease((t-2.83)/.54));
-  root.style.setProperty('--controls',1-ease(t/.25)+ease((t-3.34)/.61));
-  if(t<1.29)exhibition(w,h,1,0,0,false,{rise,light:ease((t-.28)/.22)});
+  root.style.setProperty('--controls',1-ease((t-.28)/.34)+ease((t-3.55)/.45));
+  if(t<1.58)exhibition(w,h,1,0,0,false,{rise,x,light:ease((t-.44)/.44)});
   if(t>=1.73)land();
   if(landed){
    // The distant horizon settles before the four foreground arches.
@@ -187,14 +201,13 @@ function openWork(){
    gates.style.transform='translateY('+(-18*fall+1.32*recoil)+'%) scale('+(1+.32*fall)+')'
   }
   passage.style.setProperty('--veil',cover);
-  passage.style.setProperty('--energy',Math.sin(Math.PI*ease((t-.21)/1.1))+.65*recoil);
   if(paintFlight){
-   try{paintFlight(t,quality)}
+   try{paintFlight(t,quality,x,head,radius,cover)}
    catch{paintFlight=null;useBackup()}
   }
   if(!paintFlight){
-   backup.style.opacity=ease(t/.16)*(1-ease((t-2.92)/1.08));
-   backup.style.transform='translateX(-47%) scale('+(1+cover*2)+')'
+   backup.style.height=Math.max(0,head*100)+'%';
+   backup.style.width=radius*innerHeight*1.6+'px'
   }
   frame=requestAnimationFrame(animate)
  }
@@ -220,7 +233,7 @@ const dots=labels.map((label,i)=>{
 });
 $('enterPortal').onclick=()=>jump(1);$('next').onclick=()=>jump(selected+1);$('prev').onclick=()=>jump(selected-1);
 $('returnRoom').onclick=()=>jump(2);
-for(const a of document.querySelectorAll('a[href="#work"],a[href="#home"]'))a.onclick=e=>{e.preventDefault();a.hash==='#home'?jump(1):openWork()};
+for(const a of document.querySelectorAll('a[href="#work"],a[href="#home"]'))a.onclick=e=>{e.preventDefault();a.hash==='#home'?jump(1):openWork(e)};
 document.querySelectorAll('a[href="#about"],a[href="#catalog"]').forEach(a=>a.addEventListener('click',()=>{roomOnly=false;unlockUntil=performance.now()+1200}));
 hero.addEventListener('pointermove',e=>{
  mx=clamp(2*e.clientX/w-1,-1,1);my=clamp(2*(e.clientY-hero.getBoundingClientRect().top)/h-1,-1,1)

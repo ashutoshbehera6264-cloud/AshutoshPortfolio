@@ -137,7 +137,9 @@ const shots=[
    const forward=Math.sin(yaw),back=Math.cos(yaw),s=flight.rise;
    // Keep the initial point of view even after the header releases camera controls.
    const distance=Math.min(6.75,y/Math.max(.23,.32+Math.max(0,-pitch)));
-   beam=[x+forward*distance,z-back*distance,flight.light];
+   const f=Math.min(91,fov+Math.max(0,1.52-w/h)*36);
+   const side=(2*flight.x-1)*w/h*Math.tan(f*Math.PI/360)*distance;
+   beam=[x+forward*distance+back*side,z-back*distance+forward*side,flight.light];
    const push=s*s*Math.min(2.8,distance*.58);
    desired=[clamp(x+forward*push,-7.91,8.92),y+(4.1-y)*s*s,
     clamp(z-back*push,-7.62,9.38),yaw,pitch+(.76-pitch)*s*s,fov+12*s]
