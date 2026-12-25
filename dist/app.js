@@ -119,12 +119,59 @@ function travel(){
  skip.focus({preventScroll:true});
  let landed=false,finished=false,frame;
  const root=document.documentElement;
+ const sky=$('transit'),ctx=sky.getContext('2d');
+ const width=sky.width=Math.round(innerWidth*Math.min(1.5,devicePixelRatio||1,1920/innerWidth));
+ const height=sky.height=Math.round(width*innerHeight/innerWidth);
+ const trails=Array.from({length:340},(_,i)=>({
+  x:Math.random()*2-1,y:Math.random(),depth:.22+.78*Math.random(),
+  color:['#68ccff','#faffff','#a792ff','#fff4c5','#78ffeb'][i%5]
+ }));
+ const set=(name,value)=>bridge.style.setProperty('--'+name,value);
+ const room=$('roomMesh'),realm=$('realm'),cards=$('displays');
+ root.classList.add('in-transit');
  function expose(t){
-  const pulse=ease((t-.45)/.55)*(1-ease((t-1.15)/.64));
-  bridge.style.setProperty('--burst',pulse);
-  root.style.setProperty('--storm-dim',.52*ease(t/.35)*(1-ease((t-1.22)/1.45)));
-  flight.style.opacity=1-ease((t-2.7)/1.3);
-  if(t>=1)land()
+  const lift=ease((t-.24)/1.03),inside=lift*(1-ease((t-1.94)/.93));
+  const landing=ease((t-2.04)/1.35),settle=Math.sin(landing*Math.PI);
+  const impact=Math.sin(Math.PI*ease((t-3.04)/.56));
+  // The camera follows the column up. The room falls away beneath the viewer.
+  if(t<1.4){
+   exhibition(w,h,1,0,0,false,lift);
+   room.style.transform='translateY('+lift*22+'%) scale('+(1+.4*lift)+')';
+  }
+  if(t>=1.6)land();
+  const drop=1-landing;
+  realm.style.transform='translateY('+(12*drop-1.1*impact)+'%) scale('+(1+.31*drop)+')';
+  cards.style.transform='translateY('+(46*drop-2*impact)+'%) scale('+(1+.35*drop-.04*settle)+')';
+  cards.style.opacity=ease((t-2.32)/.8);
+  root.style.setProperty('--hud',1-ease(t/.24)+ease((t-3.24)/.65));
+  root.style.setProperty('--storm-dim',inside);
+  set('burst',.72*ease((t-.67)/.54)*(1-ease((t-1.21)/.36))+.48*ease((t-1.91)/.27)*(1-ease((t-2.18)/.42)));
+  set('ground',Math.sin(Math.PI*ease(t/.81))*.68+impact*.36);
+  // Move through the beam's center, keeping only a thin veil of mist on arrival.
+  const zoom=1+lift*4.6*(1-ease((t-1.9)/.85));
+  flight.style.transform='translateX(-47%) scale('+zoom+')';
+  flight.style.opacity=(1-.94*inside)*(1-.58*landing)*(1-ease((t-2.95)/.95));
+  if(!ctx)return;
+  ctx.clearRect(0,0,width,height);
+  const speed=ease((t-.27)/.8)*(1-ease((t-2.16)/.98));
+  if(!speed)return;
+  ctx.globalCompositeOperation='lighter';
+  const cx=width*.5,cy=height*(.09+.82*ease((t-1.13)/1.22));
+  const fog=ctx.createRadialGradient(cx,cy,0,cx,cy,Math.max(width,height)*.83);
+  fog.addColorStop(0,'#efffff');fog.addColorStop(.13,'#65ceff');
+  fog.addColorStop(.47,'#344288');fog.addColorStop(1,'#05071c');
+  ctx.globalAlpha=inside;ctx.fillStyle=fog;ctx.fillRect(0,0,width,height);
+  for(const s of trails){
+   const d=s.depth;
+   const v=((s.y+t*(.48+d*.86))%1)*1.9-.45;
+   const y=v*height,x=cx+s.x*width*(.12+.62*speed);
+   const length=height*(.04+.48*d*d)*speed;
+   const dx=(x-cx)*.36*speed;
+   ctx.strokeStyle=s.color;ctx.globalAlpha=speed*d*.42;
+   ctx.lineWidth=.6+1.6*d;ctx.beginPath();ctx.moveTo(x,y);
+   ctx.lineTo(x+dx,y+length);ctx.stroke();
+   ctx.lineWidth=10*d;ctx.globalAlpha=speed*d*.063;ctx.stroke()
+  }
  }
  function land(){
   if(landed)return;
@@ -146,6 +193,11 @@ function travel(){
   document.documentElement.style.overflow=previous;
   document.removeEventListener('keydown',keys,true);
   root.style.removeProperty('--storm-dim');
+  root.style.removeProperty('--hud');
+  root.classList.remove('in-transit');
+  for(const node of [room,realm,cards])node.style.transform='';
+  cards.style.opacity='';
+  sky.width=sky.height=1;
   bridge.classList.add('arrived');
   setTimeout(()=>{
    bridge.hidden=true;bridge.classList.remove('arrived');
@@ -155,9 +207,15 @@ function travel(){
  const timeout=setTimeout(finish,7000);
  document.addEventListener('keydown',keys,true);
  skip.onclick=finish;
- function animate(){
+ let clock;
+ function animate(now){
   if(finished)return;
-  expose(flight.currentTime);
+  if(flight.currentTime>0){
+   clock??=now-flight.currentTime*1000;
+   const t=(now-clock)/1000;
+   if(Math.abs(t-flight.currentTime)>.1)clock=now-flight.currentTime*1000;
+   expose((now-clock)/1000)
+  }
   frame=requestAnimationFrame(animate)
  }
  flight.currentTime=0;
