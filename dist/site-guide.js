@@ -35,4 +35,4 @@ function update(){
  const dest=document.querySelector('#best[open]')||document.body;if(el.parentNode!==dest)dest.append(el);
 }
 new MutationObserver(update).observe(document.body,{attributes:true,attributeFilter:['class']});const best=document.getElementById('best');if(best)new MutationObserver(update).observe(best,{attributes:true,attributeFilter:['open']});update();
-if(new URLSearchParams(location.search).get('guide')==='1')setTimeout(()=>{if(!el.hidden)open()},1000);
+
