@@ -24,7 +24,7 @@ export function software(canvas,meta,buf,getCamera,reduced,status,session){
  });
  const screens=makeTimelines(reduced.matches,.65,session);
  let last=0,prev='',frame,W,H,pixels,depth,background,guideDepth;
- function draw(now){requestAnimationFrame(draw);if(document.hidden||now-last<45)return;
+ function draw(now){requestAnimationFrame(draw);if(document.hidden||session.suspended||now-last<45)return;
   const {current,moving}=getCamera(Math.min(.12,(now-last)/1000));last=now;
   const cssW=canvas.clientWidth,cssH=canvas.clientHeight,ratio=cssW/cssH,scale=Math.min(1,(moving?720:1280)/Math.max(cssW,cssH));
   const w=Math.max(1,Math.round(cssW*scale)),h=Math.max(1,Math.round(cssH*scale)),key=current.map(x=>x.toFixed(3)).join(',')+w+','+h+','+session.power;

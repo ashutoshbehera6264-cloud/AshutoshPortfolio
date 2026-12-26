@@ -19,7 +19,7 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const pose=([p,q,lens])=>{const [x,y,z]=q.map((v,i)=>v-p[i]);return [...p,Math.atan2(x,y),Math.atan2(z,Math.hypot(x,y)),lens]};
 let current=pose(views[0]),target=current.slice(),drag=null;
 const embedded=window.parent!==window&&new URLSearchParams(location.search).get('entry')==='door';
-const session={power:0,guide:false,station:0,mode:'idle',speaking:false,reduced:reduced.matches,materialized:0,dirty:true};
+const session={power:0,guide:false,station:0,mode:'idle',speaking:false,reduced:reduced.matches,materialized:0,dirty:true,suspended:false};
 let ready=false,activated=false,guideUI,activationTimer;
 const post=type=>window.parent.postMessage({type},location.origin);
 function goBack(e){if(embedded){e.preventDefault();guideUI?.stop();post('archive:return')}}
@@ -28,7 +28,7 @@ function travel(where){guideUI?.stop();if(embedded)post('archive:'+where);else l
 function openBest(){travel('best')}
 function unlockAudio(){guideUI?.unlock()}
 function activate(){
- if(activated||!ready)return;activated=true;const cue=$('activationStatus');
+ if(activated||!ready)return;session.suspended=false;session.dirty=true;activated=true;const cue=$('activationStatus');
  const finish=()=>{session.power=LAST;session.dirty=true;cue.hidden=true;$('askGuide').hidden=false;guideUI?.greet()};
  if(reduced.matches){finish();return}
  session.power=0;cue.hidden=true;
@@ -116,10 +116,14 @@ window.addEventListener('keydown',e=>{
  }else if(e.key==='Escape')select(0);
 });
 async function run(){
- await loadGuide();
- const records=await fetch('records.json?v=2').then(r=>r.json());session.records=records;const photo=new Image();photo.src=records.profilePhoto;try{await photo.decode();session.profilePhoto=photo}catch{};guideUI=createGuideUI(session,{navigate:select,openBest,travel,reset:()=>select(0),records});
- const meta=await fetch('room.json').then(r=>{if(!r.ok)throw Error('Missing room');return r.json()});
- const parts=await Promise.all(meta.parts.map(p=>fetch(p).then(r=>{if(!r.ok)throw Error('Room asset unavailable');return r.arrayBuffer()})));
+ // Network requests run in parallel. The model and records do not delay
+ // downloading room geometry, and the room is never shown until rendered.
+ const [records,meta]=await Promise.all([fetch('records.json?v=2').then(r=>r.json()),fetch('room.json').then(r=>{if(!r.ok)throw Error('Missing room');return r.json()})]);
+ const roomParts=Promise.all(meta.parts.map(p=>fetch(p).then(r=>{if(!r.ok)throw Error('Room asset unavailable');return r.arrayBuffer()})));
+ const photo=new Image();photo.src=records.profilePhoto;session.records=records;
+ await Promise.all([loadGuide(),photo.decode().then(()=>{session.profilePhoto=photo}).catch(()=>{}),roomParts]);
+ guideUI=createGuideUI(session,{navigate:select,openBest,travel,reset:()=>select(0),records});
+ const parts=await roomParts;
  const buf=await new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();if(buf.byteLength!==meta.bytes)throw Error('Room asset incomplete');
  const getCamera=dt=>{
    current=current.map((v,i)=>reduced.matches?target[i]:v+(target[i]-v)*(1-Math.exp(-dt*5.7)));
@@ -139,19 +143,19 @@ async function run(){
    gl=null;
   }
   status.hidden=false;status.textContent='Preparing the archive…';
-  const {software}=await import('./software.js?v=10');
+  const {software}=await import('./software.js?v=11');
   software(canvas,meta,buf,getCamera,reduced,status,session);
  }
  function rendererFailed(error){fallback(error).catch(showFailure)}
  if(!gl)await fallback();
  else{
   try{
-   const {cinema}=await import('./cinema.js?v=11');
+   const {cinema}=await import('./cinema.js?v=12');
    canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();rendererFailed(new Error('Graphics context lost'))},{once:true});
    stopCinema=cinema(gl,canvas,meta,buf,getCamera,status,session,rendererFailed);
   }catch(error){await fallback(error)}
  }
- const wait=()=>{if(status.hidden){ready=true;if(embedded)post('archive:ready');else activate()}else requestAnimationFrame(wait)};requestAnimationFrame(wait);
+ const wait=()=>{if(status.hidden){ready=true;if(embedded){session.suspended=true;post('archive:ready')}else activate()}else requestAnimationFrame(wait)};requestAnimationFrame(wait);
 }
-function showFailure(error){status.hidden=false;status.textContent='The archive could not load. Return to the Workshop and try again.';console.error(error)}
+function showFailure(error){if(embedded)post('archive:error');status.hidden=false;status.textContent='The archive could not load. Return to the Workshop and try again.';console.error(error)}
 run().catch(showFailure);

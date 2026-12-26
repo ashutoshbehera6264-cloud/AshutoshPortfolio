@@ -134,7 +134,7 @@ const dots=labels.map((label,i)=>{
 $('enterPortal').onclick=()=>jump(1);$('next').onclick=()=>jump(selected+1);$('prev').onclick=()=>jump(selected-1);
 $('returnRoom').onclick=()=>openWork();
 for(const a of document.querySelectorAll('a[href="#work"],a[href="#home"]'))a.onclick=e=>{e.preventDefault();a.hash==='#home'?jump(1):openWork()};
-document.querySelectorAll('a[href="#about"],a[href="#catalog"]').forEach(a=>a.addEventListener('click',()=>{roomOnly=false;unlockUntil=performance.now()+1200}));
+document.querySelectorAll('a[href="#catalog"]').forEach(a=>a.addEventListener('click',()=>{roomOnly=false;unlockUntil=performance.now()+1200}));
 hero.addEventListener('pointermove',e=>{
  mx=clamp(2*e.clientX/w-1,-1,1);my=clamp(2*(e.clientY-hero.getBoundingClientRect().top)/h-1,-1,1)
 });
@@ -301,15 +301,21 @@ function loadGuideModule(){
  if(!guideLoading)guideLoading=import('./site-guide.js?v=6').catch(error=>{console.warn('Assistant unavailable',error);guideLoading=null});
  return guideLoading;
 }
-function enableGuide(){if(guideReady)return;guideReady=true;document.body.classList.add('portfolio-guide-ready');loadGuideModule().then(()=>{if(entryGuide)window.showPortfolioGuide?.()})}
-async function enterArchive(){
- if(opening||!entered)return;
- try{if(!timeDoor){if(!doorLoading)doorLoading=import('./temporal-door.js?v=4');await doorLoading;if(!timeDoor)timeDoor=window.createTimeDoor({
- prepare(){if(opening)return;clearTimeout(snapTimer);roomOnly=true;journey=selected=1;entered=true;window.scrollTo({top:tour.offsetTop+(direct?0:stepHeight),behavior:'instant'});renderWorkshop(1)},
- freeze(){archiveOpen=true;document.querySelector('main').inert=true;header.inert=true;document.querySelector('footer').inert=true},
- unfreeze(){archiveOpen=false;document.querySelector('main').inert=false;header.inert=false;document.querySelector('footer').inert=false;journey=selected=1;renderWorkshop(1)},
+function enableGuide(){if(guideReady)return;guideReady=true;document.body.classList.add('portfolio-guide-ready');loadGuideModule().then(()=>{if(entryGuide)window.showPortfolioGuide?.()});if(!navigator.connection?.saveData)setTimeout(()=>{if(entered&&!opening&&!document.hidden){const warm=()=>loadDoor().then(door=>door.warm()).catch(()=>{});if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:1400});else warm()}},1700)}
+function loadDoor(){
+ if(timeDoor)return Promise.resolve(timeDoor);
+ if(!doorLoading)doorLoading=import('./temporal-door.js?v=5').then(()=>timeDoor=window.createTimeDoor({
+ prepare(){clearTimeout(snapTimer);archiveOpen=true;document.querySelector('main').inert=true;header.inert=true;document.querySelector('footer').inert=true},
+ freeze(){archiveOpen=true},
+ unfreeze(destination){archiveOpen=false;document.querySelector('main').inert=false;header.inert=false;document.querySelector('footer').inert=false;if(destination==='source')return;if(destination==='work'||destination==='best'){openWork();return}clearTimeout(snapTimer);roomOnly=true;journey=selected=1;window.scrollTo({top:tour.offsetTop+(direct?0:stepHeight),behavior:'instant'});renderWorkshop(1)},
  best(){openWork();goldCard.click()},work(){openWork()},guide(){window.showPortfolioGuide?.()}
-});}timeDoor.enter()}catch(error){console.warn('Time Door unavailable',error);location.href='archives/'}}
+ })).catch(error=>{doorLoading=null;throw error});
+ return doorLoading
+}
+async function enterArchive(){
+ if(opening||!entered||archiveOpen)return;
+ try{const door=await loadDoor();door.enter()}catch(error){console.warn('Time Door unavailable',error);location.href='archives/'}
+}
 document.querySelectorAll('a[href="#about"]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();enterArchive()}));
 if(direct){enableGuide();if(entrySection==='best')requestAnimationFrame(()=>{openWork();goldCard.click()});else if(entrySection==='work')requestAnimationFrame(()=>openWork())}
 window.portfolioGuideGo=place=>{if(opening||!entered)return;if(best.open)best.close();if(dialog.open)dialog.close();if(place==='about')enterArchive();else if(place==='best'){openWork();goldCard.click();window.showPortfolioGuide?.()}else if(place==='work'){openWork();window.showPortfolioGuide?.()}else{clearTimeout(snapTimer);roomOnly=true;journey=selected=1;window.scrollTo({top:tour.offsetTop+(direct?0:stepHeight),behavior:'instant'});renderWorkshop(1);window.showPortfolioGuide?.()}};
@@ -330,7 +336,7 @@ hero.addEventListener('click',e=>{
  openWork();
 });
 window.addEventListener('scroll',()=>{
- clearTimeout(snapTimer);
+ if(archiveOpen)return;clearTimeout(snapTimer);
  const entrance=tour.offsetTop+(direct?0:stepHeight);
  if(entered&&scrollY<entrance-1){window.scrollTo({top:entrance,behavior:'instant'});return}
  if(roomOnly&&!opening&&!hero.classList.contains('fallback')&&scrollY>tour.offsetTop+(direct?0:stepHeight)+2){window.scrollTo({top:tour.offsetTop+(direct?0:stepHeight),behavior:'instant'});return}

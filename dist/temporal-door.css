@@ -36,3 +36,16 @@ body.temporal-active{overflow:hidden}
 #timeDoor.arrived .temporal-ripple,#timeDoor.arrived .temporal-sparks{opacity:0;animation:none;transition:opacity .25s}
 @keyframes doorRipple{to{background-position:0 30px,0 0}}@keyframes doorCharge{50%{box-shadow:0 0 5px #fff3bf,0 0 22px #ffc572,inset 0 0 21px #ffad4d,0 0 63px #ff722b99,0 0 115px #be4a0b66}}
 @media(max-width:700px){.temporal-gate{width:47vw;height:61vh}}
+
+/* Keep the offscreen preload laid out at the exact final viewport size.
+   It is invisible, inert, and cannot receive clicks or keyboard focus. */
+#timeDoor[hidden]{display:block;opacity:0;pointer-events:none}
+#timeDoor .temporal-aperture iframe{opacity:0;transition:opacity .25s}
+#timeDoor.charged .temporal-aperture iframe{opacity:1}
+#timeDoor.travel iframe,#timeDoor.arrived iframe{transition:transform 1.25s cubic-bezier(.26,.03,.17,1),opacity .25s}
+.temporal-energy{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,#b55a1e32,transparent 70%),linear-gradient(90deg,#ffab6555,transparent 14%,transparent 86%,#ffab6555),repeating-linear-gradient(0deg,#d58c3a08 0px,#d58c3a08 2px,transparent 3px,transparent 7px);opacity:1;transition:opacity .28s}
+#timeDoor.charged .temporal-energy,#timeDoor.arrived .temporal-energy{opacity:0}
+.temporal-error{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:18px;background:#1b120eea;color:#ffdbab;border:1px solid #b78b5b;max-width:90vw;text-align:center;font:14px/1.5 monospace}
+.temporal-error[hidden]{display:none}
+.temporal-error button{padding:8px 16px;color:inherit;background:#382411;border:1px solid #c39353;cursor:pointer}
+@media(prefers-reduced-motion:reduce){#timeDoor *{animation:none!important;transition:none!important}}

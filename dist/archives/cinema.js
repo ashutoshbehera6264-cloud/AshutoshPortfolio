@@ -304,7 +304,7 @@ export function cinema(gl,canvas,meta,buf,getCamera,status,session,onFailure){
  }
  function render(now){
   if(disposed)return;raf=requestAnimationFrame(draw);
-  const dt=last?Math.min(.12,(now-last)/1000):.016;last=now;if(document.hidden)return;
+  const dt=last?Math.min(.12,(now-last)/1000):.016;last=now;if(document.hidden||session.suspended)return;
   const {current,moving}=getCamera(dt);
   // Adaptive pixel budget; no continuous full-resolution drawing when stationary.
   if(moving&&dt>.036){if(++slow>3){quality=Math.max(.53,quality*.92);slow=0}}else if(moving&&dt<.021){quality=Math.min(1,quality+.008);slow=0}
