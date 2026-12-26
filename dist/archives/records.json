@@ -1,0 +1,14 @@
+{
+ "name":"Ashutosh",
+ "profession":"Multidisciplinary designer",
+ "introduction":"Ashutosh works across visual design, motion and creative storytelling, bringing ideas to life through crafted visual experiences.",
+ "skills":["Visual design","Motion","Creative storytelling"],
+ "categories":[{"name":"Food & Beverage","description":"Food, drinks and culinary stories through motion."},{"name":"Hospitality","description":"Atmosphere, culture and dining experiences."},{"name":"Interiors","description":"Thoughtfully designed living spaces, detail and perspective."},{"name":"Real Estate","description":"Architectural spaces and properties through moving images."}],
+ "tools":["DaVinci Resolve","Adobe After Effects"],
+ "toolNote":"These are the editing tools represented on the portfolio’s workshop monitors. No proficiency level or complete software inventory has been supplied.",
+ "careerDates":null,
+ "profilePhoto":null,
+ "contact":null,
+ "socialLinks":null,
+ "resume":null
+}

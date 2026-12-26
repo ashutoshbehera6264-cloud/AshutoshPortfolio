@@ -1,0 +1,20 @@
+#timeDoor{position:fixed;inset:0;z-index:9999;pointer-events:auto;overflow:hidden;isolation:isolate}
+#timeDoor[hidden]{display:none}
+.temporal-spill{position:absolute;inset:0;background:radial-gradient(ellipse at center,#ff9b3144 0%,#ff650919 40%,transparent 75%);mix-blend-mode:screen;opacity:0;transition:opacity .45s;pointer-events:none}
+.temporal-gate{position:absolute;left:50%;top:50%;width:min(26vw,310px);height:min(66vh,620px);transform:translate(-50%,-50%) scaleX(.018);opacity:0;transition:transform .6s cubic-bezier(.21,.76,.24,1),opacity .3s;perspective:1000px}
+.temporal-aperture,.temporal-edge{position:absolute;inset:0;overflow:hidden}
+.temporal-aperture{background:linear-gradient(105deg,#331b0b,#c16b26,#2b1507);box-shadow:0 0 45px #ff771a77}
+.temporal-aperture iframe{position:absolute;left:50%;top:50%;width:100vw;height:100dvh;border:0;transform:translate(-50%,-50%) scale(.66);transform-origin:center;pointer-events:none}
+.temporal-edge{border:3px solid #ffc16d;box-shadow:0 0 10px #fff1b0,inset 0 0 18px #ffbe62,0 0 38px #f77b23,0 0 88px #db64087d;animation:temporalPulse 1.4s ease-in-out infinite}
+.temporal-edge:after{content:"";position:absolute;inset:6px;border:1px solid #ffd69999;box-shadow:inset 0 0 14px #ffb1584d}
+#timeDoor.forming .temporal-gate{opacity:1;transform:translate(-50%,-50%) scaleX(1)}
+#timeDoor.forming .temporal-spill{opacity:1}
+#timeDoor.travel .temporal-gate,#timeDoor.arrived .temporal-gate{width:100vw;height:100dvh;transform:translate(-50%,-50%);transition:width 1.15s cubic-bezier(.26,.03,.17,1),height 1.15s cubic-bezier(.26,.03,.17,1),transform 1.15s}
+#timeDoor.travel iframe,#timeDoor.arrived iframe{transform:translate(-50%,-50%) scale(1);transition:transform 1.15s cubic-bezier(.26,.03,.17,1)}
+#timeDoor.arrived .temporal-edge,#timeDoor.arrived .temporal-spill{opacity:0;animation:none;transition:opacity .25s}
+#timeDoor.arrived iframe{pointer-events:auto}
+#timeDoor.returning .temporal-gate{width:0;height:70vh;opacity:0;transition:width .95s,height .95s,opacity 1.1s;transform:translate(-50%,-50%)}
+body.temporal-active{overflow:hidden}
+@keyframes temporalPulse{50%{filter:brightness(1.25);box-shadow:0 0 15px #ffe9a9,inset 0 0 25px #ffbb55,0 0 50px #f77b23}}
+@media(max-width:700px){.temporal-gate{width:45vw;height:58vh}}
+@media(prefers-reduced-motion:reduce){#timeDoor *{animation:none!important;transition:none!important}}

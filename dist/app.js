@@ -291,7 +291,15 @@ function renderWorkshop(j){
  }
  if(j<1.99)exhibition(w,h,j,px,py,paused);
 }
-let snapTimer;
+let snapTimer,archiveOpen=false;
+const timeDoor=createTimeDoor({
+ prepare(){if(opening)return;clearTimeout(snapTimer);roomOnly=true;journey=selected=1;entered=true;window.scrollTo({top:tour.offsetTop+(direct?0:stepHeight),behavior:'instant'});renderWorkshop(1)},
+ freeze(){archiveOpen=true;document.querySelector('main').inert=true;header.inert=true;document.querySelector('footer').inert=true},
+ unfreeze(){archiveOpen=false;document.querySelector('main').inert=false;header.inert=false;document.querySelector('footer').inert=false;journey=selected=1;renderWorkshop(1)},
+ best(){openWork();goldCard.click()}
+});
+document.querySelectorAll('a[href="#about"]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();if(!opening)timeDoor.enter()}));
+if(direct&&new URLSearchParams(location.search).get('section')==='best')requestAnimationFrame(()=>{openWork();goldCard.click()});
 // Only a deliberate tap on the backdrop dismisses a category.
 let backdropStart=null;
 function isBackdrop(e){
@@ -322,7 +330,7 @@ window.addEventListener('scroll',()=>{
 },{passive:true});
 function tick(now){
  requestAnimationFrame(tick);
- if(document.hidden||dialog.open||best.open||now-last<1000/45)return;
+ if(archiveOpen||document.hidden||dialog.open||best.open||now-last<1000/45)return;
  const dt=Math.min(100,now-last);last=now;
  const target=opening?0:clamp((scrollY-tour.offsetTop)/stepHeight+(direct?1:0),entered?1:0,stopCount);
  journey=paused||Math.abs(target-journey)<.001?target:lerp(journey,target,1-Math.exp(-dt/72));

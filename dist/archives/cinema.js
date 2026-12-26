@@ -1,5 +1,7 @@
 // Static set: bake shadow depth + reflection probes once; animate just the peripheral screens.
 import {makeTimelines} from "./timelines.js?v=1";
+import {glslPower} from "./activation.js?v=1";
+import {guideMesh} from "./guide.js?v=1";
 const vertex=`#version 300 es
 precision highp float;
 layout(location=0)in vec3 position; layout(location=1)in vec3 normal;layout(location=2)in float baked;
@@ -20,6 +22,7 @@ uniform vec3 base,eye;uniform float rough,metal,emission,kind;
 uniform int pass,material;
 uniform sampler2DArrayShadow shadows;uniform samplerCube roomProbe;uniform sampler2D floorMirror;
 uniform vec2 screenSize;
+${glslPower}
 const float PI=3.14159265;
 float hash(vec3 a){a=fract(a*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
 float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
@@ -124,6 +127,7 @@ void main(){
  }
  if(emission>0.)color=c*(emission*(material==0?1.05:1.0)+.35);
  if(pass!=2){float distance=length(eye-p);float haze=1.-exp(-distance*.0024);color=mix(color,vec3(.18,.105,.044),haze);}
+ color*=lightStage(p);
  vec3 graded=srgb(film(color));frag=vec4(graded,pass==0?clamp(length(eye-p)/40.,0.,1.):1.);
 }`;
 const timelineVert=`#version 300 es
@@ -139,6 +143,14 @@ precision highp float;
 in vec2 uv;in vec3 p;uniform vec3 eye;uniform sampler2D screen;out vec4 frag;
 void main(){vec4 c=texture(screen,uv);if(c.a<.5)discard;frag=vec4(c.rgb,clamp(length(eye-p)/40.,0.,1.));}
 `;
+const guideVert=`#version 300 es
+precision highp float;
+layout(location=0)in vec3 position;layout(location=1)in vec3 tint;
+uniform vec3 eye,F,R,U;uniform vec2 lens;out vec3 c,p;
+void main(){p=position;c=tint;vec3 d=p-eye;float z=dot(d,F);gl_Position=vec4(dot(d,R)*lens.x,dot(d,U)*lens.y,z*1.001-.14,z);}`;
+const guideFrag=`#version 300 es
+precision highp float;in vec3 c,p;uniform vec3 eye;out vec4 frag;
+void main(){float scan=.90+.10*sin(p.z*175.);vec3 light=mix(c,vec3(1.,.57,.18),.12)*scan;frag=vec4(light,clamp(length(eye-p)/40.,0.,1.));}`;
 const opticalVert=`#version 300 es
 precision highp float;
 out vec2 uv;
@@ -175,10 +187,10 @@ function program(gl,v,f){
 }
 const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0), cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>a.map(x=>x/Math.max(.00001,Math.hypot(...a)));
 const material=m=>m.name.startsWith('Tile')?2:m.name==='Bakelite'?3:m.name==='CRT glass'?6:0;
-export function cinema(gl,canvas,meta,buf,getCamera,status){
+export function cinema(gl,canvas,meta,buf,getCamera,status,session){
  const draws=meta.meshes.map(m=>{let vao=gl.createVertexArray(),v=gl.createBuffer(),i=gl.createBuffer();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(buf,m.vo,m.vc*10),gl.STATIC_DRAW);for(let [idx,dim,type,norm,off]of [[0,3,gl.SHORT,false,0],[1,3,gl.BYTE,true,6],[2,1,gl.UNSIGNED_BYTE,true,9]]){gl.enableVertexAttribArray(idx);gl.vertexAttribPointer(idx,dim,type,norm,10,off)}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint8Array(buf,m.io,m.ic*4),gl.STATIC_DRAW);return {...m,vao,v,i,material:material(m)}});
  const shader=program(gl,vertex,fragment),depthShader=program(gl,shadowVert,shadowFrag);
- const u=Object.fromEntries(['eye','F','R','U','lens','base','rough','metal','emission','kind','pass','material','shadows','roomProbe','floorMirror','screenSize'].map(n=>[n,gl.getUniformLocation(shader,n)]));
+ const u=Object.fromEntries(['eye','F','R','U','lens','base','rough','metal','emission','kind','pass','material','shadows','roomProbe','floorMirror','screenSize','powerStage'].map(n=>[n,gl.getUniformLocation(shader,n)]));
  const check=()=>{if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Cinema render target unavailable')};
  const drawMeshes=()=>{for(const m of draws){gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,m.ic,gl.UNSIGNED_INT,0)}};
  gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.clearColor(.055,.035,.022,1);
@@ -200,7 +212,7 @@ export function cinema(gl,canvas,meta,buf,getCamera,status){
  gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,dummy);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,255]));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
  gl.useProgram(shader);gl.uniform1i(u.shadows,0);gl.uniform1i(u.roomProbe,1);gl.uniform1i(u.floorMirror,2);
  function scene(eye,F,R,U,lens,pass,W,H){
-  gl.useProgram(shader);gl.uniform3fv(u.eye,eye);gl.uniform3fv(u.F,F);gl.uniform3fv(u.R,R);gl.uniform3fv(u.U,U);gl.uniform2fv(u.lens,lens);gl.uniform1i(u.pass,pass);gl.uniform2f(u.screenSize,W,H);
+  gl.useProgram(shader);gl.uniform3fv(u.eye,eye);gl.uniform3fv(u.F,F);gl.uniform3fv(u.R,R);gl.uniform3fv(u.U,U);gl.uniform2fv(u.lens,lens);gl.uniform1i(u.pass,pass);gl.uniform2f(u.screenSize,W,H);gl.uniform1f(u.powerStage,pass===2?13:session.power);
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   for(const m of draws){gl.uniform3fv(u.base,m.color);gl.uniform1f(u.rough,m.rough);gl.uniform1f(u.metal,m.metal);gl.uniform1f(u.emission,m.emit);gl.uniform1f(u.kind,m.kind);gl.uniform1i(u.material,m.material);gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,m.ic,gl.UNSIGNED_INT,0)}
  }
@@ -220,7 +232,8 @@ export function cinema(gl,canvas,meta,buf,getCamera,status){
  // Render to a multisampled target where available; resolve and apply the restrained optical pass.
  const optics=program(gl,opticalVert,opticalFrag),opticsVAO=gl.createVertexArray(),sceneFB=gl.createFramebuffer(),sceneColor=gl.createTexture(),sceneDepth=gl.createRenderbuffer();
  const multisampleFB=gl.createFramebuffer(),multisampleColor=gl.createRenderbuffer(),multisampleDepth=gl.createRenderbuffer();
- const samples=Math.min(4,gl.getParameter(gl.MAX_SAMPLES)),opticalImage=gl.getUniformLocation(optics,'image'),opticalTexel=gl.getUniformLocation(optics,'texel'),opticalFocus=gl.getUniformLocation(optics,'focus');
+ const samples=1,opticalImage=gl.getUniformLocation(optics,'image'),opticalTexel=gl.getUniformLocation(optics,'texel'),opticalFocus=gl.getUniformLocation(optics,'focus');
+ const liveFB=gl.createFramebuffer(),liveColor=gl.createTexture(),liveDepth=gl.createRenderbuffer();
  let sw=0,sh=0;
  function sceneSize(W,H){
   if(W===sw&&H===sh)return;sw=W;sh=H;
@@ -229,6 +242,10 @@ export function cinema(gl,canvas,meta,buf,getCamera,status){
   gl.bindFramebuffer(gl.FRAMEBUFFER,sceneFB);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,sceneColor,0);
   gl.bindRenderbuffer(gl.RENDERBUFFER,sceneDepth);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,W,H);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,sceneDepth);check();
   if(samples>1){gl.bindFramebuffer(gl.FRAMEBUFFER,multisampleFB);gl.bindRenderbuffer(gl.RENDERBUFFER,multisampleColor);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,samples,gl.RGBA8,W,H);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,multisampleColor);gl.bindRenderbuffer(gl.RENDERBUFFER,multisampleDepth);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,samples,gl.DEPTH_COMPONENT24,W,H);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,multisampleDepth);check()}
+  gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,liveColor);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,liveFB);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,liveColor,0);
+  gl.bindRenderbuffer(gl.RENDERBUFFER,liveDepth);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,W,H);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,liveDepth);check();
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
  }
  // Lightweight display pass. The cached static scene and its depth buffer
@@ -253,10 +270,19 @@ export function cinema(gl,canvas,meta,buf,getCamera,status){
   gl.uniform3fv(tu.eye,eye);gl.uniform3fv(tu.F,F);gl.uniform3fv(tu.R,R);gl.uniform3fv(tu.U,U);gl.uniform2fv(tu.lens,lens);gl.uniform1i(tu.screen,5);
   gl.activeTexture(gl.TEXTURE5);gl.depthMask(false);
   for(const d of screens){
-   if(eye[1]>=d.y)continue;
+   if(eye[1]>=d.y||session.power<({wall:9,capabilities:10,equipment:11,communication:12}[d.id]))continue;
    gl.uniform3f(tu.center,d.x,d.y,d.z);gl.uniform2f(tu.size,d.w,d.h);gl.bindTexture(gl.TEXTURE_2D,d.texture);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   }
   gl.depthMask(true);
+ }
+ const guideProgram=program(gl,guideVert,guideFrag),guideVAO=gl.createVertexArray(),guideBuffer=gl.createBuffer();
+ gl.bindVertexArray(guideVAO);gl.bindBuffer(gl.ARRAY_BUFFER,guideBuffer);
+ for(let i=0;i<2;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,i*12)}
+ const gu=Object.fromEntries(['eye','F','R','U','lens'].map(n=>[n,gl.getUniformLocation(guideProgram,n)]));
+ function projectGuide(eye,F,R,U,lens,now){
+  const mesh=guideMesh(session,now/1000,eye);if(!mesh.length)return;
+  gl.useProgram(guideProgram);gl.bindVertexArray(guideVAO);gl.bindBuffer(gl.ARRAY_BUFFER,guideBuffer);gl.bufferData(gl.ARRAY_BUFFER,mesh,gl.DYNAMIC_DRAW);
+  gl.uniform3fv(gu.eye,eye);gl.uniform3fv(gu.F,F);gl.uniform3fv(gu.R,R);gl.uniform3fv(gu.U,U);gl.uniform2fv(gu.lens,lens);gl.drawArrays(gl.TRIANGLES,0,mesh.length/6);
  }
  let last=0,prior='',raf=0,quality=1,slow=0,disposed=false;
  function draw(now){
@@ -267,8 +293,8 @@ export function cinema(gl,canvas,meta,buf,getCamera,status){
   if(moving&&dt>.036){if(++slow>3){quality=Math.max(.53,quality*.92);slow=0}}else if(moving&&dt<.021){quality=Math.min(1,quality+.008);slow=0}
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
   const dpr=Math.min(devicePixelRatio||1,1.5,1800/Math.max(w,h))*(moving?(Math.round(quality*10)/10)*.83:1),W=Math.max(1,Math.round(w*dpr)),H=Math.max(1,Math.round(h*dpr));
-  const key=current.map(x=>x.toFixed(4)).join(',')+W+','+H,changed=key!==prior,animate=!reduced.matches&&now-lastPaint>=40;
-  if(!changed&&!animate)return;prior=key;if(animate)paintScreens(now);
+  const key=current.map(x=>x.toFixed(4)).join(',')+W+','+H+','+session.power,changed=key!==prior,animate=(!reduced.matches||session.dirty)&&now-lastPaint>=48;
+  if(!changed&&!animate)return;prior=key;session.dirty=false;if(animate)paintScreens(now);
   if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
   const [x,y,z,a,b,l]=current,F=[Math.sin(a)*Math.cos(b),Math.cos(a)*Math.cos(b),Math.sin(b)],R=unit(cross(F,[0,0,1])),U=unit(cross(R,F)),ratio=W/H;
   const f=(36/l)*.5,horizontal=Math.max(f,f/Math.max(.75,ratio)),vertical=Math.max(horizontal/ratio,.36),lens=[1/(vertical*ratio),1/vertical];
@@ -280,11 +306,13 @@ export function cinema(gl,canvas,meta,buf,getCamera,status){
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,mirror);gl.generateMipmap(gl.TEXTURE_2D);gl.viewport(0,0,W,H);
   sceneSize(W,H);gl.bindFramebuffer(gl.FRAMEBUFFER,samples>1?multisampleFB:sceneFB);gl.viewport(0,0,W,H);
   scene([x,y,z],F,R,U,lens,0,W,H);
-  }else{gl.bindFramebuffer(gl.FRAMEBUFFER,samples>1?multisampleFB:sceneFB);gl.viewport(0,0,W,H)}
-  projectScreens([x,y,z],F,R,U,lens);
+  }
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,sceneFB);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,liveFB);gl.blitFramebuffer(0,0,W,H,0,0,W,H,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,liveFB);gl.viewport(0,0,W,H);
+  projectScreens([x,y,z],F,R,U,lens);projectGuide([x,y,z],F,R,U,lens,now);
   if(samples>1){gl.bindFramebuffer(gl.READ_FRAMEBUFFER,multisampleFB);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,sceneFB);gl.blitFramebuffer(0,0,W,H,0,0,W,H,gl.COLOR_BUFFER_BIT,gl.NEAREST)}
-  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.disable(gl.DEPTH_TEST);gl.useProgram(optics);gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,sceneColor);gl.uniform1i(opticalImage,4);gl.uniform2f(opticalTexel,1/W,1/H);gl.uniform1f(opticalFocus,Math.min(11.5,Math.max(5.5,-y)));gl.bindVertexArray(opticsVAO);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);status.hidden=true;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.disable(gl.DEPTH_TEST);gl.useProgram(optics);gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,liveColor);gl.uniform1i(opticalImage,4);gl.uniform2f(opticalTexel,1/W,1/H);gl.uniform1f(opticalFocus,Math.min(11.5,Math.max(5.5,-y)));gl.bindVertexArray(opticsVAO);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);status.hidden=true;
  }
  raf=requestAnimationFrame(draw);
- window.addEventListener('pagehide',()=>{disposed=true;cancelAnimationFrame(raf);for(const m of draws){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.v);gl.deleteBuffer(m.i)}for(const t of [probe,mirror,shadow,dummy,sceneColor])gl.deleteTexture(t);gl.deleteProgram(shader);for(const d of screens)gl.deleteTexture(d.texture);gl.deleteProgram(timelineProgram);gl.deleteVertexArray(timelineVAO);gl.deleteFramebuffer(mirrorFB);gl.deleteRenderbuffer(mirrorDepth);gl.deleteProgram(optics);gl.deleteVertexArray(opticsVAO);for(const f of [sceneFB,multisampleFB])gl.deleteFramebuffer(f);for(const b of [sceneDepth,multisampleColor,multisampleDepth])gl.deleteRenderbuffer(b)},{once:true});
+ window.addEventListener('pagehide',()=>{disposed=true;cancelAnimationFrame(raf);for(const m of draws){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.v);gl.deleteBuffer(m.i)}for(const t of [probe,mirror,shadow,dummy,sceneColor,liveColor])gl.deleteTexture(t);gl.deleteProgram(shader);for(const d of screens)gl.deleteTexture(d.texture);gl.deleteProgram(timelineProgram);gl.deleteVertexArray(timelineVAO);gl.deleteProgram(guideProgram);gl.deleteBuffer(guideBuffer);gl.deleteVertexArray(guideVAO);gl.deleteFramebuffer(mirrorFB);gl.deleteRenderbuffer(mirrorDepth);gl.deleteProgram(optics);gl.deleteVertexArray(opticsVAO);for(const f of [sceneFB,multisampleFB,liveFB])gl.deleteFramebuffer(f);for(const b of [sceneDepth,multisampleColor,multisampleDepth,liveDepth])gl.deleteRenderbuffer(b)},{once:true});
 }
