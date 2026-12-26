@@ -10,16 +10,62 @@ const views=[
  [[5.0,.2,2.5],[6.4,6.7,1.85],46]
 ];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,k)=>a.map(v=>v*k),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>mul(a,1/Math.max(.00001,Math.hypot(...a)));
-const pose=([p,q,lens])=>{let v=sub(q,p);return [...p,Math.atan2(v[0],v[1]),Math.atan2(v[2],Math.hypot(v[0],v[1])),lens]};
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const pose=([p,q,lens])=>{const [x,y,z]=q.map((v,i)=>v-p[i]);return [...p,Math.atan2(x,y),Math.atan2(z,Math.hypot(x,y)),lens]};
 let current=pose(views[0]),target=current.slice(),drag=null;
 function select(i){target=pose(views[i]);$('view').value=String(i)}
 $('view').onchange=e=>select(+e.target.value);$('reset').onclick=()=>select(0);
 $('render').onclick=()=>$('photo').showModal();$('close').onclick=()=>$('photo').close();
-canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]});
-canvas.addEventListener('pointermove',e=>{if(!drag)return;target[3]=Math.max(-1.3,Math.min(1.3,target[3]-(e.clientX-drag[0])*.003));target[4]=Math.max(-.48,Math.min(.52,target[4]+(e.clientY-drag[1])*.003));drag=[e.clientX,e.clientY]});
-canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);
-window.addEventListener('keydown',e=>{if(e.target.closest('button,select,a,dialog'))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();target[3]=Math.max(-1.3,Math.min(1.3,target[3]+(e.key==='ArrowLeft'?-.09:.09)))}else if(e.key==='Escape')select(0)});
+
+// Room coordinates match the original set. Reserve clearance around the console,
+// department furniture, rear cabinets, chairs and architectural pillars.
+const obstacles=[[-3.95,3.95,-2.95,1.55]];
+for(const x of [-6.4,6.4]){
+ for(const y of [2.2,6.7])obstacles.push([x-1.88,x+1.88,y-1.15,y+.85]);
+}
+for(const x of [-4.15,4.15])obstacles.push([x-1.28,x+1.28,8.95,10.65]);
+for(const x of [-4.1,4.1])obstacles.push([x-.80,x+.80,4.25,6.05]);
+for(const x of [-8.55,8.55])for(const y of [-10,-4,2,8,12])obstacles.push([x-1.1,x+1.1,y-1.15,y+1.15]);
+function clear(x,y){return x>=-11.0&&x<=11.0&&y>=-12.65&&y<=9.65&&!obstacles.some(([l,r,b,t])=>x>l&&x<r&&y>b&&y<t)}
+function move(forward){
+ // Horizontal dolly, not a field-of-view zoom. Small steps prevent tunnelling,
+ // and separate axes permit sliding along the edge of furniture.
+ const steps=Math.max(1,Math.ceil(Math.abs(forward)/.12)),d=forward/steps;
+ const dx=Math.sin(target[3])*d,dy=Math.cos(target[3])*d;
+ for(let i=0;i<steps;i++){
+  if(clear(target[0]+dx,target[1]+dy)) {target[0]+=dx;target[1]+=dy}
+  else if(clear(target[0]+dx,target[1]))target[0]+=dx;
+  else if(clear(target[0],target[1]+dy))target[1]+=dy;
+ }
+}
+canvas.addEventListener('wheel',e=>{
+ if(e.ctrlKey||e.metaKey||$('photo').open)return;
+ e.preventDefault();
+ const pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);
+ move(clamp(pixels*.009,-1.45,1.45));
+},{passive:false});
+canvas.addEventListener('pointerdown',e=>{
+ if(!e.isPrimary||e.button!==0)return;
+ canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+});
+canvas.addEventListener('pointermove',e=>{
+ if(!drag||drag.id!==e.pointerId)return;
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ target[3]=clamp(target[3]-dx*.003,-1.3,1.3);
+ if(e.pointerType==='touch')move(clamp(-dy*.020,-1.45,1.45));
+ else target[4]=clamp(target[4]+dy*.003,-.48,.52);
+ drag.x=e.clientX;drag.y=e.clientY;
+});
+function endDrag(e){if(drag?.id===e.pointerId)drag=null}
+canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',endDrag);canvas.addEventListener('lostpointercapture',endDrag);
+window.addEventListener('keydown',e=>{
+ if(e.target.closest('button,select,a,dialog')||$('photo').open||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.key==='ArrowUp'||e.key==='ArrowDown'||e.key.toLowerCase()==='w'||e.key.toLowerCase()==='s'){
+  e.preventDefault();move((e.key==='ArrowUp'||e.key.toLowerCase()==='w')?.65:-.65);
+ }else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+  e.preventDefault();target[3]=clamp(target[3]+(e.key==='ArrowLeft'?-.09:.09),-1.3,1.3);
+ }else if(e.key==='Escape')select(0);
+});
 async function run(){
  const meta=await fetch('room.json').then(r=>{if(!r.ok)throw Error('Missing room');return r.json()});
  const parts=await Promise.all(meta.parts.map(p=>fetch(p).then(r=>{if(!r.ok)throw Error('Room asset unavailable');return r.arrayBuffer()})));
