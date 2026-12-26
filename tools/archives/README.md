@@ -1,0 +1,3 @@
+# Temporal Archives — Phase 2
+Original modeled environment. The standalone preview is under dist/archives and does not change the existing portfolio entry point. The browser uses a quantized, indexed mesh with baked per-vertex light visibility and material-specific procedural shading. Lighting study is a separate Cycles still of the same geometry. No external models, paid services, or character assets are included.
+To regenerate using Blender 4.3 and NumPy, run build.py in background mode, then open the resulting blend and run export.py. Keep the editable blend and intermediate render outside the deployed folder after generation. Encode the render to lighting.webp for the preview.
