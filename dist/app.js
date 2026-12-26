@@ -1,19 +1,15 @@
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id), clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), lerp=(a,b,t)=>a+(b-a)*t, ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)}, mix3=(a,b,t)=>a.map((v,i)=>lerp(v,b[i],t));
-const films={
- shadab:{id:'shadab',title:'Culinary storytelling'},food:{id:'food',title:'Food in motion'},tea:{id:'tea',title:'Beverage craft'},
- kanuma:{id:'kanuma',title:'Dining experiences'},theos:{id:'theos',title:'Living spaces'},architecture:{id:'architecture',title:'Architectural perspectives'}
-};
 const projectData=[
- {id:'food',name:'Food & Beverage',category:'FOOD & BEVERAGE',blurb:'Food, drinks and culinary stories, brought to life through motion.',films:['food','shadab','tea']},
- {id:'kanuma',name:'Hospitality',category:'HOSPITALITY',blurb:'Atmosphere, culture and memorable dining experiences.',films:['kanuma']},
- {id:'theos',name:'Interiors',category:'INTERIORS',blurb:'Detail and perspective bring thoughtfully designed living spaces to life.',films:['theos']},
- {id:'architecture',name:'Real Estate',category:'REAL ESTATE',blurb:'Architectural spaces and properties through moving images.',films:['architecture']}
+ {id:'food',name:'Food & Beverage',category:'FOOD & BEVERAGE',blurb:'Food, drinks and culinary stories, brought to life through motion.'},
+ {id:'kanuma',name:'Hospitality',category:'HOSPITALITY',blurb:'Atmosphere, culture and memorable dining experiences.'},
+ {id:'theos',name:'Interiors',category:'INTERIORS',blurb:'Detail and perspective bring thoughtfully designed living spaces to life.'},
+ {id:'architecture',name:'Real Estate',category:'REAL ESTATE',blurb:'Architectural spaces and properties through moving images.'}
 ];
 const direct=location.hash==='#workshop'||new URLSearchParams(location.search).get('view')==='workshop';
 if(direct)document.body.classList.add('direct-room');
-let currentFilm=null, opening=true, openingFinishedAt=0;
+let opening=true, openingFinishedAt=0;
 if('scrollRestoration' in history)history.scrollRestoration='manual';
 window.scrollTo({top:0,behavior:'instant'});
 const loader=$('openingLoader'),openingVideo=$('openingVideo'),skip=$('skipOpening');
@@ -92,7 +88,7 @@ if(direct){introEvents.abort();opening=false;loader.hidden=true;document.body.cl
 else if(openingVideo.error)requestAnimationFrame(finishOpening);
 else runOpening();
 
-const tour=document.querySelector('.tour'),hero=document.querySelector('.walk'),intro=$('intro'),info=$('projectInfo'),toggle=$('motionToggle'),dialog=$('player'),main=$('mainVideo'),title=$('videoTitle'),enter=$('enter'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const tour=document.querySelector('.tour'),hero=document.querySelector('.walk'),intro=$('intro'),info=$('projectInfo'),toggle=$('motionToggle'),dialog=$('player'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const portalFX=createPortal($('portalScene'),$('portalShell'),$('portalSparks'),$('portalControls'),()=>document.body.classList.remove('opening-active'));
 const exhibition=createExhibition(i=>openWork(i+3)),header=document.querySelector('header'),bar=document.querySelector('.tour-footer');
 const labels=['Workshop','Selected work',...projectData.map(p=>p.name)],stopCount=labels.length;
@@ -186,23 +182,20 @@ for(const [i,p] of projectData.entries()){
  const el=document.createElement('button');el.className='film-screen';
  el.innerHTML='<img class="category-cover" alt="" src="assets/cover-'+i+'.jpg"><span class="scan"></span><span class="caption">'+p.name+'</span><span class="view-icon" aria-hidden="true"></span>';
  p.el=el;
- el.onclick=()=>{if(active===i){const id=p.selectedFilm||p.id;openPlayer('assets/'+id+'.mp4',p.name+' — '+films[id].title,false,el)}else openWork(i+3)};
+ el.onclick=()=>active===i?showCover(i,el):openWork(i+3);
+ const card=document.createElement('button');
+ card.className='case';
+ card.innerHTML='<div class="case-media"><img loading="lazy" alt="" src="assets/cover-'+i+'.jpg"></div><div class="case-info"><h3>'+p.name+'</h3></div>';
+ card.onclick=()=>showCover(i,card);
+ $('sectionCovers').append(card);
  $('displays').append(el)
 }
 
 function setActive(i){
  if(active===i)return;
  active=i;info.hidden=i<0;if(i<0)return;
- const p=projectData[i];currentFilm=p.selectedFilm||p.id;
+ const p=projectData[i];
  $('projectName').textContent=p.name;$('projectBlurb').textContent=p.blurb;
- const choices=$('categoryFilms');choices.replaceChildren();
- if(p.films.length>1)for(const id of p.films){
-  const b=document.createElement('button');b.textContent=films[id].title;b.className='film-choice';b.setAttribute('aria-pressed',String(id===currentFilm));
-  b.onclick=()=>{
-   currentFilm=p.selectedFilm=id;
-   for(let el of choices.children)el.setAttribute('aria-pressed',String(el===b));
-  };choices.append(b)
- }
 }
 function sync(){
  toggle.setAttribute('aria-pressed',String(paused));
@@ -210,17 +203,16 @@ function sync(){
  document.body.classList.toggle('paused',paused);
 }
 toggle.onclick=()=>{paused=!paused;sync()};reduced.onchange=e=>{paused=e.matches;sync()};
-// The featured selection is independent of category order and playback.
 const picks=[
- {id:'kanuma',title:'Golden Hour',category:'Hospitality'},
- {id:'tea',title:'The Pour',category:'Beverage craft'},
- {id:'theos',title:'Quiet Spaces',category:'Interiors'}
+ {cover:1,title:'Golden Hour'},
+ {cover:0,title:'The Pour'},
+ {cover:2,title:'Quiet Spaces'}
 ];
-const best=$('best'),film=$('bestFilm'),launch=$('bestOpen'),rail=best.querySelector('.best-nav');
+const best=$('best'),featured=$('bestCover'),launch=$('bestOpen'),rail=best.querySelector('.best-nav');
 let pickIndex=0;
 const chapters=picks.map((item,i)=>{
  const button=document.createElement('button');
- button.textContent='0'+(i+1)+'   '+item.title;
+ button.textContent=item.title;
  button.onclick=()=>selectPick(i);
  rail.append(button);return button
 });
@@ -228,13 +220,10 @@ function selectPick(i){
  pickIndex=(i+picks.length)%picks.length;
  const item=picks[pickIndex];
  chapters.forEach((b,n)=>b.setAttribute('aria-pressed',String(n===pickIndex)));
- film.pause();$('bestError').hidden=true;
- $('bestAction').textContent='Play film';
- $('bestMeta').textContent='0'+(pickIndex+1)+'  /  '+item.category;
+ $('bestMeta').textContent=projectData[item.cover].name;
  $('bestTitle').textContent=item.title;
- film.setAttribute('aria-label',item.title);
- film.src='assets/'+item.id+'.mp4';
- film.preload='auto';
+ featured.src='assets/cover-'+item.cover+'.jpg';
+ featured.alt=projectData[item.cover].name;
 }
 launch.onclick=()=>{
  clearTimeout(snapTimer);
@@ -242,28 +231,14 @@ launch.onclick=()=>{
 };
 $('bestExit').onclick=()=>best.close();
 best.addEventListener('close',()=>{
- film.pause();film.removeAttribute('src');film.load();
  launch.focus({preventScroll:true})
 });
 best.addEventListener('keydown',e=>{
- if(e.target===film||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(e.altKey||e.ctrlKey||e.metaKey)return;
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
   e.preventDefault();selectPick(pickIndex+(e.key==='ArrowLeft'?-1:1));chapters[pickIndex].focus()
  }
 });
-function filmError(){
- if(!best.open)return;
- $('bestError').hidden=false;$('bestAction').textContent='Retry'
-}
-$('bestPlay').onclick=()=>{
- if(!film.paused){film.pause();return}
- if(film.error||!$('bestError').hidden)selectPick(pickIndex);
- film.play().catch(e=>{if(e.name!=='AbortError')filmError()})
-};
-film.addEventListener('playing',()=>{$('bestAction').textContent='Pause film';$('bestError').hidden=true});
-film.addEventListener('pause',()=>{if($('bestError').hidden)$('bestAction').textContent='Play film'});
-film.addEventListener('ended',()=>$('bestAction').textContent='Replay film');
-film.addEventListener('error',filmError);
 const grade=document.querySelector('.room-grade'),realm=$('realm'),orbit=createIncursion(realm);
 function renderWorkshop(j){
  const grid=ease(j-1),focus=ease(j-2),index=clamp(j-3,0,3);
@@ -292,7 +267,7 @@ function renderWorkshop(j){
    const y=h*(mobile?.349:.49)-py*h*.009+Math.sin(time*1.13+i)*h*.004;
    el.style.cssText='left:'+x+'px;top:'+y+'px;width:'+fullW+'px;height:'+fullH+'px;opacity:'+show+';transform:translate(-50%,-50%) perspective(1000px) rotateY('+(-4*off+px*3)+'deg)';
    el.classList.add('large');
-   el.setAttribute('aria-label','Play '+p.name)
+   el.setAttribute('aria-label','Enlarge '+p.name)
  }
  if(j<1.99)exhibition(w,h,j,px,py,paused);
 }
@@ -347,11 +322,16 @@ function tick(now){
  $('travelText').textContent=selected<2?'Scroll to explore':selected===2?'Choose a category':selected===6?'Scroll to browse all':'Scroll for next category';
  renderWorkshop(journey);
 }
-function openPlayer(src,label,opening,button){restore=button;main.src=src;title.textContent=label;enter.textContent=opening?'Enter portfolio':'Back to work';dialog.showModal();main.play().catch(()=>{});sync()}
-$('projectPlay').addEventListener('click',e=>{if(active<0)return;let p=projectData[active],id=currentFilm||p.id;openPlayer('assets/'+id+'.mp4',p.name+' — '+films[id].title,false,e.currentTarget)});
-document.querySelectorAll('.case').forEach(b=>b.addEventListener('click',()=>{let p=films[b.dataset.project];openPlayer('assets/'+p.id+'.mp4',p.title,false,b)}));
-$('close').addEventListener('click',()=>dialog.close());enter.addEventListener('click',()=>dialog.close());main.addEventListener('ended',()=>{if(main.src.endsWith('/ashutosh-hd.mp4'))dialog.close()});
-dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});dialog.addEventListener('close',()=>{main.pause();main.removeAttribute('src');main.load();restore?.focus({preventScroll:true});sync()});
+function showCover(i,button){
+ restore=button;
+ $('coverTitle').textContent=projectData[i].name;
+ $('fullCover').src='assets/cover-'+i+'.jpg';
+ dialog.showModal();
+}
+$('viewCover').onclick=e=>{if(active>=0)showCover(active,e.currentTarget)};
+$('close').onclick=()=>dialog.close();
+dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});
+dialog.addEventListener('close',()=>restore?.focus({preventScroll:true}));
 document.addEventListener('visibilitychange',sync);new IntersectionObserver(es=>{inView=es[0].isIntersecting;sync()},{threshold:.01}).observe(hero);
 sync();requestAnimationFrame(tick);
 })();

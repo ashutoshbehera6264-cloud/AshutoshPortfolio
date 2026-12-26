@@ -42,7 +42,7 @@
  #projectInfo{left:4%;width:92%;top:57%;text-align:center;transform:none;max-width:none}
  #projectName{font-size:min(5.6vh,10.8vw);margin:0 auto 1.1vh}
  #projectBlurb{font-size:min(1.9vh,3.6vw);margin:0 auto 1.2vh;line-height:1.25}
- #projectPlay{min-height:34px;padding:8px 14px;font-size:13px}
+ #viewCover{min-height:34px;padding:8px 14px;font-size:13px}
  .return-room{margin:0 auto .7vh;font-size:12px;padding:3px 0}
  .category-films{justify-content:center;margin:0 0 1.2vh}
  .film-choice{font-size:min(1.55vh,2.9vw);padding:5px 6px}
@@ -78,7 +78,7 @@
  #intro .eyebrow{font-size:9px}
  #projectBlurb,.travel-hint{display:none}
  .walk .tour-footer{display:flex;justify-content:space-between;padding-block:1vh}
- #projectPlay{min-height:30px;padding:6px 14px}
+ #viewCover{min-height:30px;padding:6px 14px}
  .return-room{margin-bottom:1vh}
  .film-choice{font-size:11px;padding:4px}
 }
@@ -191,13 +191,10 @@ html:has(dialog[open]){overflow:hidden}
 .best-copy{width:44%;z-index:1}
 #bestMeta{color:#ff8d79;margin:0}
 #bestTitle{font:700 min(10vw,15vh)/.91 Display,sans-serif;letter-spacing:-.018em;text-transform:uppercase;margin:3vh 0 4vh;max-width:5ch;color:#fff6ed;background:linear-gradient(#fff,#e2d4ca 65%,#998985);background-clip:text;-webkit-text-fill-color:transparent}
-#best #bestPlay{border:1px solid #ffffff88;display:inline-flex;align-items:center;gap:12px;padding:12px 24px;border-radius:30px}
-#best #bestPlay:hover,#best #bestPlay:focus-visible{background:#a61f1c}
-.best-frame{position:relative;width:min(32vw,45vh);aspect-ratio:2/3}
+.best-frame{position:relative;width:min(32vw,38vh);aspect-ratio:462/826}
 .best-frame:before,.best-frame:after{content:'';position:absolute;top:50%;left:50%;width:156%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);border:1px solid #ffa98864;box-shadow:0 0 24px #ff421a26,inset 0 0 24px #ff421a33;z-index:-1}
 .best-frame:after{width:168%;background:repeating-conic-gradient(#ffc7a788 0deg .28deg,transparent .28deg 3deg);mask:radial-gradient(closest-side,transparent 97%,black 97%);border:0}
-#bestFilm{display:block;width:100%;height:100%;object-fit:contain;background:black;outline:1px solid #ffffff59;box-shadow:0 20px 55px #0009}
-#bestError{position:absolute;inset:40% 10% auto;text-align:center;background:#100b0b}
+#bestCover{display:block;width:100%;height:100%;object-fit:contain;background:black;outline:1px solid #ffffff59;box-shadow:0 20px 55px #0009}
 .best-nav{gap:3vw;z-index:1}
 #best .best-nav button{flex:1;text-align:left;white-space:pre;border-top:1px solid #ffffff42;color:#c2bbc0;padding:1.7vh 0 .5vh;font-size:clamp(13px,1.1vw,18px)}
 #best .best-nav button:is(:hover,[aria-pressed=true]){border-color:#ff5342;color:white;box-shadow:0 -2px #ff5342}
@@ -205,17 +202,15 @@ html:has(dialog[open]){overflow:hidden}
 
  #best{padding:2.5dvh 5vw;background:radial-gradient(ellipse at 50% 40%,#511712,#09080c 63%)}
  .best-stage{flex-direction:column-reverse;justify-content:center;gap:3dvh;padding:0}
- .best-frame{width:min(57vw,31dvh)}
+ .best-frame{width:min(57vw,27dvh)}
  .best-copy{width:100%;text-align:center}
  #bestTitle{max-width:none;font-size:min(12vw,7dvh);margin:1.2dvh 0 2dvh}
- #best #bestPlay{padding:8px 18px;font-size:14px}
  #best .best-nav button{font-size:clamp(11px,3vw,15px);white-space:normal}
 }
 @media(max-height:540px) and (orientation:landscape){
 
  #best{padding-block:1.5vh}
- .best-frame{width:42vh}
- #best #bestPlay{padding:6px 16px}
+ .best-frame{width:36vh}
 }
 
 /* The artwork is one two-by-two sheet. Each button displays one quadrant. */
@@ -259,3 +254,12 @@ html:has(dialog[open]){overflow:hidden}
 .card-trim:before,.card-trim:after{content:"";position:absolute}
 .card-trim:before{width:62%;height:6%;background:linear-gradient(90deg,transparent,currentColor 36%,transparent 36% 64%,currentColor 64%,transparent)}
 .card-trim:after{width:9%;aspect-ratio:1;transform:rotate(45deg);background:linear-gradient(135deg,currentColor 50%,#fff9);box-shadow:0 0 0 .2cqw currentColor}
+
+#sectionCovers{grid-template-columns:repeat(4,minmax(0,1fr))}
+#sectionCovers .case-media{aspect-ratio:462/826}
+#sectionCovers .case-info h3{font-size:clamp(20px,2.2vw,36px)}
+#sectionCovers .case,.film-screen{cursor:zoom-in}
+#player{width:min(92vw,45svh)}
+#coverTitle{margin:0}
+#fullCover{display:block;width:100%;max-height:calc(92svh - 66px);object-fit:contain}
+@media(max-width:760px){#sectionCovers{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 14px}}
