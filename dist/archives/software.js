@@ -5,10 +5,17 @@ export function software(canvas,meta,buf,getCamera,reduced,status){
   const raw=new DataView(buf,m.vo,m.vc*10),pos=new Float32Array(m.vc*3),light=new Float32Array(m.vc),ix=new Uint32Array(m.ic),view=new DataView(buf,m.io,m.ic*4);
   const palette=new Uint32Array(256);
   for(let i=0;i<256;i++){
-   const a=i/255, rgb=m.color.map((c,k)=>{let v=m.emit>0?c*(1+Math.min(3,m.emit))*.75:c*[1.32,1.04,.73][k]*(.27+a*2.05);return Math.min(255,Math.max(0,Math.round(255*Math.pow(v/(1+v*.52),1/2.2))))});
+   const a=i/255, rgb=m.color.map((c,k)=>{
+    let v=m.emit>0?c*(m.emit*1.05+.35):c*[1,.79,.55][k]*(.18+a*1.55);
+    v*=.87; v=(v*(2.51*v+.03))/(v*(2.43*v+.59)+.14);
+    return Math.min(255,Math.max(0,Math.round(255*Math.pow(v,1/2.2))))});
    palette[i]=(0xff000000|rgb[2]<<16|rgb[1]<<8|rgb[0])>>>0
   }
-  for(let i=0;i<m.vc;i++){const off=i*10,j=i*3;for(let k=0;k<3;k++)pos[j+k]=raw.getInt16(off+2*k,true)/1024;light[i]=raw.getUint8(off+9)}
+  for(let i=0;i<m.vc;i++){const off=i*10,j=i*3;for(let k=0;k<3;k++)pos[j+k]=raw.getInt16(off+2*k,true)/1024;const baked=raw.getUint8(off+9)/255,nx=raw.getInt8(off+6)/127,ny=raw.getInt8(off+7)/127,nz=raw.getInt8(off+8)/127;
+   const x=pos[j],y=pos[j+1],z=pos[j+2],dx=Math.round((x+9)/4.5)*4.5-9-x,dy=Math.round((y+8)/6)*6-8-y,dz=7.54-z;
+   const dist=Math.hypot(dx,dy,dz),facing=Math.max(0,(dx*nx+dy*ny+dz*nz)/Math.max(.1,dist));
+   const diffuse=(.78*baked+.22*facing*8/(dist+3));
+   light[i]=Math.max(0,Math.min(255,Math.round(diffuse*255)))}
   for(let i=0;i<m.ic;i++)ix[i]=view.getUint32(i*4,true);
   return {...m,pos,light,ix,palette,q:new Float32Array(m.vc*3)}
  });
