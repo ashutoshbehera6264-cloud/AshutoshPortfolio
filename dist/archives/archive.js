@@ -1,5 +1,5 @@
 import {LAST,cues} from './activation.js?v=2';
-import {createGuideUI} from './assistant.js?v=3';
+import {createGuideUI} from './assistant.js?v=4';
 import {loadGuide,home} from './guide.js?v=4';
 const $=id=>document.getElementById(id),status=$('loading');
 let canvas=$('room'),gl=null;
@@ -20,25 +20,32 @@ const pose=([p,q,lens])=>{const [x,y,z]=q.map((v,i)=>v-p[i]);return [...p,Math.a
 let current=pose(views[0]),target=current.slice(),drag=null;
 const embedded=window.parent!==window&&new URLSearchParams(location.search).get('entry')==='door';
 const session={power:0,guide:false,station:0,mode:'idle',speaking:false,reduced:reduced.matches,materialized:0,dirty:true};
-let ready=false,activated=false,guideUI,audio,relayTimer;
+let ready=false,activated=false,guideUI,activationTimer;
 const post=type=>window.parent.postMessage({type},location.origin);
 function goBack(e){if(embedded){e.preventDefault();guideUI?.stop();post('archive:return')}}
 document.querySelector('a.back').addEventListener('click',goBack);
 function travel(where){guideUI?.stop();if(embedded)post('archive:'+where);else location.href='../?view=workshop&section='+where+'&guide=1'}
 function openBest(){travel('best')}
-function unlockAudio(){try{audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch{}guideUI?.unlock()}
-function clickRelay(){if(!audio||audio.state!=='running')return;try{const t=audio.currentTime,o=audio.createOscillator(),g=audio.createGain();o.type='square';o.frequency.setValueAtTime(95,t);o.frequency.exponentialRampToValueAtTime(46,t+.055);g.gain.setValueAtTime(.022,t);g.gain.exponentialRampToValueAtTime(.0001,t+.065);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.07)}catch{}}
+function unlockAudio(){guideUI?.unlock()}
 function activate(){
  if(activated||!ready)return;activated=true;const cue=$('activationStatus');
  const finish=()=>{session.power=LAST;session.dirty=true;cue.hidden=true;$('askGuide').hidden=false;guideUI?.greet()};
  if(reduced.matches){finish();return}
  session.power=0;cue.hidden=true;
- // A real pause in complete darkness, then staggered relay starts; ceiling
- // fittings are individually switched before the desk and displays.
- let i=0;const advance=()=>{i++;session.power=i;session.dirty=true;clickRelay();if(i>=LAST){setTimeout(finish,350);return}relayTimer=setTimeout(advance,i<20?220+(i%4)*55:330+(i%3)*55)};relayTimer=setTimeout(advance,700);
+ // Keep each fixture independent, but measure the sequence against real
+ // elapsed time so a slower graphics device cannot stretch the start-up.
+ const started=performance.now(),darkPause=150,step=62;
+ function advance(){
+  const elapsed=performance.now()-started;
+  const phase=Math.min(LAST,Math.max(0,Math.floor((elapsed-darkPause)/step)+1));
+  if(phase!==session.power){session.power=phase;session.dirty=true}
+  if(phase>=LAST){finish();return}
+  activationTimer=setTimeout(advance,Math.max(10,darkPause+phase*step-elapsed));
+ }
+ activationTimer=setTimeout(advance,darkPause);
 }
 window.addEventListener('message',e=>{if(!embedded||e.origin!==location.origin||e.source!==parent)return;if(e.data?.type==='archive:activate'){guideUI?.unlock();activate()}else if(e.data?.type==='archive:check'&&ready)post('archive:ready')});
-window.addEventListener('pagehide',()=>{clearTimeout(relayTimer);guideUI?.stop()});
+window.addEventListener('pagehide',()=>{clearTimeout(activationTimer);guideUI?.stop()});
 
 function select(i){target=pose(views[i]);$('view').value=String(i);$('inspect').hidden=i===0}
 $('view').onchange=e=>select(+e.target.value);$('reset').onclick=()=>{select(0);guideUI?.stop();$('terminal').hidden=true;$('subtitle').hidden=true;session.station=0;session.materialized=performance.now();session.dirty=true};

@@ -7,11 +7,10 @@ window.createTimeDoor=function({prepare,freeze,unfreeze,best,work,guide}){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');let frame=null,open=false,opening=false,ready=false,timeout;
  let audio;
  function sound(reverse=false){try{audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume();const t=audio.currentTime,o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.setValueAtTime(reverse?140:48,t);o.frequency.exponentialRampToValueAtTime(reverse?40:165,t+.85);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.09,t+.12);g.gain.exponentialRampToValueAtTime(.0001,t+1.1);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+1.15)}catch{}}
- function relays(){if(!audio||audio.state!=='running'||reduced.matches)return;for(let i=1;i<=28;i++){const t=audio.currentTime+.7+i*.28,o=audio.createOscillator(),g=audio.createGain();o.type='square';o.frequency.setValueAtTime(100,t);o.frequency.exponentialRampToValueAtTime(50,t+.055);g.gain.setValueAtTime(.015,t);g.gain.exponentialRampToValueAtTime(.0001,t+.065);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.07)}}
  function expand(){
   if(!opening||!ready)return;clearTimeout(timeout);
   overlay.classList.add('charged');setTimeout(()=>overlay.classList.add('travel'),reduced.matches?0:430);const duration=reduced.matches?10:1730;
-  setTimeout(()=>{if(!opening)return;opening=false;open=true;overlay.classList.add('arrived');overlay.classList.remove('travel');freeze(true);relays();frame.focus();frame.contentWindow.postMessage({type:'archive:activate'},location.origin)},duration);
+  setTimeout(()=>{if(!opening)return;opening=false;open=true;overlay.classList.add('arrived');overlay.classList.remove('travel');freeze(true);frame.focus();frame.contentWindow.postMessage({type:'archive:activate'},location.origin)},duration);
  }
  function enter(){
   if(open||opening)return;opening=true;ready=false;prepare();overlay.hidden=false;overlay.className='forming';document.body.classList.add('temporal-active');sound();

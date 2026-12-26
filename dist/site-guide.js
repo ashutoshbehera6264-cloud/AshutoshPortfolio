@@ -1,3 +1,4 @@
+import {makeAssistantUtterance} from './archives/assistant-voice.js?v=1';
 import {loadGuide,guideMesh} from './archives/guide.js?v=4';
 import {LAST} from './archives/activation.js?v=2';
 import {bindVoice} from './archives/voice-input.js?v=1';
@@ -20,7 +21,7 @@ function renderer(){
 function animate(now){if(panel.hidden||el.hidden){raf=0;return}raf=requestAnimationFrame(animate);if(now-last<85)return;last=now;session.speaking=speaking;session.mode=mode;draw?.(guideMesh(session,now/1000,[0,-5,1.7],true))}
 async function open(){if(el.hidden)return;panel.hidden=false;launch.setAttribute('aria-expanded','true');if(!ready){reply.textContent='Connecting to archive…';try{await loadGuide();records=await fetch('archives/records.json').then(r=>r.json());draw=renderer();ready=true;reply.textContent='Where shall we go?'}catch{reply.textContent='The 3D guide is unavailable, but you can still navigate.'}}if(!raf)raf=requestAnimationFrame(animate)}
 function close(){panel.hidden=true;launch.setAttribute('aria-expanded','false');stopMic();try{speechSynthesis.cancel()}catch{}}
-function say(t){reply.textContent=t;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.pitch=1.22;u.rate=.96;u.onend=u.onerror=()=>speaking=false;speaking=true;speechSynthesis.speak(u)}catch{speaking=false}}
+function say(t){reply.textContent=t;try{speechSynthesis.cancel();const u=makeAssistantUtterance(t);if(!u)return;u.onend=u.onerror=()=>speaking=false;speaking=true;speechSynthesis.speak(u)}catch{speaking=false}}
 function route(place){close();window.portfolioGuideGo?.(place)}
 function answer(text){const q=text.trim().toLowerCase();if(!q)return;if(/best work/.test(q))return route('best');if(/workshop|workspace/.test(q))return route('workshop');if(/work section|work gallery|selected work|show.*work/.test(q))return route('work');if(/about|profile|biography/.test(q))return route('about');if(/skills|expertise/.test(q))return say('Ashutosh works in visual design, motion and creative storytelling.');if(/software|tools/.test(q))return say('The workshop features DaVinci Resolve and After Effects.');if(/contact|resume|résumé/.test(q))return say('Those records have not been provided yet. Visit About to inspect the archive.');if(/who|ashutosh|designer/.test(q))return say(records?.introduction||'Ashutosh is a multidisciplinary designer.');if(/industry|industries|food|hospitality|interior|real estate/.test(q))return say('His work covers Food & Beverage, Hospitality, Interiors and Real Estate.');say('That record is not available yet. I can guide you to the Workshop, Work, About or Best Work.')}
 launch.onclick=()=>panel.hidden?open():close();$('guideClose').onclick=close;

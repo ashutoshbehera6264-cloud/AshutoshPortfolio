@@ -298,13 +298,13 @@ function renderWorkshop(j){
 let snapTimer,archiveOpen=false,timeDoor,doorLoading,guideLoading,guideReady=false;
 // These optional experiences must never block or initialize during the opening.
 function loadGuideModule(){
- if(!guideLoading)guideLoading=import('./site-guide.js?v=3').catch(error=>{console.warn('Assistant unavailable',error);guideLoading=null});
+ if(!guideLoading)guideLoading=import('./site-guide.js?v=4').catch(error=>{console.warn('Assistant unavailable',error);guideLoading=null});
  return guideLoading;
 }
 function enableGuide(){if(guideReady)return;guideReady=true;document.body.classList.add('portfolio-guide-ready');loadGuideModule().then(()=>{if(entryGuide)window.showPortfolioGuide?.()})}
 async function enterArchive(){
  if(opening||!entered)return;
- try{if(!timeDoor){if(!doorLoading)doorLoading=import('./temporal-door.js?v=3');await doorLoading;if(!timeDoor)timeDoor=window.createTimeDoor({
+ try{if(!timeDoor){if(!doorLoading)doorLoading=import('./temporal-door.js?v=4');await doorLoading;if(!timeDoor)timeDoor=window.createTimeDoor({
  prepare(){if(opening)return;clearTimeout(snapTimer);roomOnly=true;journey=selected=1;entered=true;window.scrollTo({top:tour.offsetTop+(direct?0:stepHeight),behavior:'instant'});renderWorkshop(1)},
  freeze(){archiveOpen=true;document.querySelector('main').inert=true;header.inert=true;document.querySelector('footer').inert=true},
  unfreeze(){archiveOpen=false;document.querySelector('main').inert=false;header.inert=false;document.querySelector('footer').inert=false;journey=selected=1;renderWorkshop(1)},

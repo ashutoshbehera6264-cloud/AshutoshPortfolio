@@ -1,3 +1,4 @@
+import {makeAssistantUtterance} from './assistant-voice.js?v=1';
 import {bindVoice} from './voice-input.js?v=1';
 const $=id=>document.getElementById(id);
 const prompts=[
@@ -21,8 +22,7 @@ export function createGuideUI(session,{navigate,openBest,travel,reset,records}){
   clearTimeout(utterance);
   function end(){if(token!==st)return;session.speaking=false;session.mode='idle';session.dirty=true;setTimeout(()=>{if(token===st)subtitle.hidden=true},2500)}
   if(speechEnabled&&voiceActive&&synth&&typeof SpeechSynthesisUtterance!=='undefined'){
-   const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=.96;u.pitch=1.22;u.volume=.87;
-   const voices=synth.getVoices(),v=voices.find(v=>v.lang==='en-US'&&/samantha|zira|jenny|aria/i.test(v.name))||voices.find(v=>v.lang==='en-US');if(v)u.voice=v;
+   const u=makeAssistantUtterance(text);
    u.onend=end;u.onerror=end;synth.speak(u);
   }
   utterance=setTimeout(end,Math.max(1800,text.length*63));
