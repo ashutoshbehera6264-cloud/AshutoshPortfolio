@@ -11,7 +11,7 @@ export function loadGuide(){
   return model;
  });return loading;
 }
-export const home=[5.15,-3.40,.4];
+export const home=[4.95,-2.55,.4];
 const stations={0:home,1:home,2:[-5,5.33,.22],3:[0,8.72,.22],4:[-5,-1.25,.22],5:[5,-1.25,.22],6:[5,5.33,.22],7:home};
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const TAU=2*Math.PI;

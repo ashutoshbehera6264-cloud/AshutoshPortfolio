@@ -1,6 +1,6 @@
 import {makeTimelines} from './timelines.js?v=2';
 import {level,LAST,lampOn} from './activation.js?v=2';
-import {guideMesh} from './guide.js?v=3';
+import {guideMesh} from './guide.js?v=4';
 // CPU depth-buffer renderer for devices without WebGL 2.
 export function software(canvas,meta,buf,getCamera,reduced,status,session){
  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas rendering is unavailable.');
@@ -58,7 +58,7 @@ export function software(canvas,meta,buf,getCamera,reduced,status,session){
     const u=(px-W*.5)/lens,v=(H*.5-py)/lens,dx=sa*(cb-v*sb)+ca*u,dy=ca*(cb-v*sb)-sa*u,dz=sb+cb*v;
     const d=1/z;let sum=0;
     for(let i=0;i<8;i++){const t=d*(i+.5)/8,X=ex+dx*t,Y=ey+dy*t,Z=ez+dz*t,LX=Math.max(-9,Math.min(9,Math.round(X/4.5)*4.5)),LY=Math.max(-8,Math.min(10,Math.round((Y+8)/6)*6-8)),D=7.54-Z;if(D<0||!lampOn(session.power,LX,LY))continue;const c=Math.hypot(X-LX,Y-LY)/(.77+D*.33);sum+=Math.pow(Math.max(0,1-c*c),2)*Math.exp(-D*.10)}
-    fog[yy*gw+xx]=Math.min(.19,sum*d*.0014);
+    fog[yy*gw+xx]=Math.min(.19,sum*d*.0033);
    }
    for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,gx=x/gap,gy=y/gap,a=Math.floor(gx),b=Math.floor(gy),u=gx-a,v=gy-b,q=b*gw+a,f=(fog[q]*(1-u)+fog[q+1]*u)*(1-v)+(fog[q+gw]*(1-u)+fog[q+gw+1]*u)*v;if(f<.001)continue;const c=pixels[i];pixels[i]=(0xff000000|Math.min(255,(c>>>16&255)+Math.round(f*90))<<16|Math.min(255,(c>>>8&255)+Math.round(f*175))<<8|Math.min(255,(c&255)+Math.round(f*255)))>>>0}
   }

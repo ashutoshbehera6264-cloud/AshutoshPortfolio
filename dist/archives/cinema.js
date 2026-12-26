@@ -1,7 +1,7 @@
 // Static set: bake shadow depth + reflection probes once; animate just the peripheral screens.
 import {makeTimelines} from "./timelines.js?v=2";
 import {glslPower,LAST} from "./activation.js?v=2";
-import {guideMesh} from "./guide.js?v=3";
+import {guideMesh} from "./guide.js?v=4";
 const vertex=`#version 300 es
 precision highp float;
 layout(location=0)in vec3 position; layout(location=1)in vec3 normal;layout(location=2)in float baked;
@@ -138,7 +138,7 @@ void main(){
     float cone=length(q.xy-lamp)/max(.24,.77+dz*.33);
     if(dz>0.)scatter+=lampOn(lamp.x,lamp.y)*(1.-smoothstep(.18,1.,cone))*exp(-dz*.105);
    }
-   color+=vec3(.09,.050,.018)*scatter*lengthRay/7.*.19;
+   color+=vec3(.09,.050,.018)*scatter*lengthRay/7.*.34;
  }
  if(powerStage<=0.)color=vec3(0.);
  vec3 graded=srgb(film(color));frag=vec4(graded,pass==0?clamp(length(eye-p)/40.,0.,1.):1.);

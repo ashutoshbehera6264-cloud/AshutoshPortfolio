@@ -1,4 +1,4 @@
-import {loadGuide,guideMesh} from './archives/guide.js?v=3';
+import {loadGuide,guideMesh} from './archives/guide.js?v=4';
 import {LAST} from './archives/activation.js?v=2';
 import {bindVoice} from './archives/voice-input.js?v=1';
 const el=document.createElement('aside');el.id='siteGuide';el.hidden=true;

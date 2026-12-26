@@ -1,6 +1,6 @@
 import {LAST,cues} from './activation.js?v=2';
 import {createGuideUI} from './assistant.js?v=3';
-import {loadGuide,home} from './guide.js?v=3';
+import {loadGuide,home} from './guide.js?v=4';
 const $=id=>document.getElementById(id),canvas=$('room'),status=$('loading');
 const gl=canvas.getContext('webgl2',{alpha:false,antialias:true});
 const views=[
@@ -11,7 +11,7 @@ const views=[
  [[-5,-4.15,2.4],[-6.4,.35,1.85],46],
  [[4,-4.15,2.4],[6.4,.35,1.85],46],
  [[5.0,.2,2.5],[6.4,6.7,1.85],46],
- [[5.15,-8.15,2.15],[5.15,-3.4,1.55],38]
+ [[4.95,-7.8,2.15],[4.95,-2.55,1.55],38]
 ];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -47,7 +47,7 @@ $('inspect').onclick=()=>{if(session.power>=LAST){unlockAudio();(+$('view').valu
 
 // Room coordinates match the original set. Reserve clearance around the console,
 // department furniture, rear cabinets, chairs and architectural pillars.
-const obstacles=[[-3.95,3.95,-2.95,1.55],[3.86,6.44,-4.69,-2.11]];
+const obstacles=[[-3.95,3.95,-2.95,1.55],[3.66,6.24,-3.84,-1.26]];
 for(const x of [-6.4,6.4]){
  for(const y of [.35,6.7])obstacles.push([x-1.88,x+1.88,y-1.15,y+.85]);
 }
@@ -116,10 +116,10 @@ async function run(){
    return {current,moving:current.some((v,i)=>Math.abs(v-target[i])>.002)}
  };
  if(!gl){
-  const {software}=await import('./software.js?v=8');
+  const {software}=await import('./software.js?v=9');
   software(canvas,meta,buf,getCamera,reduced,status,session);
  }else{
- const {cinema}=await import('./cinema.js?v=8');
+ const {cinema}=await import('./cinema.js?v=9');
  cinema(gl,canvas,meta,buf,getCamera,status,session);
  }
  const wait=()=>{if(status.hidden){ready=true;if(embedded)post('archive:ready');else activate()}else requestAnimationFrame(wait)};requestAnimationFrame(wait);
