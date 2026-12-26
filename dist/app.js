@@ -90,7 +90,10 @@ else runOpening();
 
 const tour=document.querySelector('.tour'),hero=document.querySelector('.walk'),intro=$('intro'),info=$('projectInfo'),toggle=$('motionToggle'),dialog=$('player'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const portalFX=createPortal($('portalScene'),$('portalShell'),$('portalSparks'),$('portalControls'),()=>document.body.classList.remove('opening-active'));
-const exhibition=createExhibition(i=>openWork(i+3)),header=document.querySelector('header'),bar=document.querySelector('.tour-footer');
+const exhibition=createExhibition(i=>{
+ if(i===4){openWork();goldCard.click()}
+ else openWork(i+3)
+}),header=document.querySelector('header'),bar=document.querySelector('.tour-footer');
 const labels=['Workshop','Selected work',...projectData.map(p=>p.name)],stopCount=labels.length;
 let w,h,stepHeight,mobile,inView=true,paused=reduced.matches,restore=null,active=-1;
 let entered=direct,roomOnly=true,unlockUntil=0;

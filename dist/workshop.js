@@ -1,4 +1,5 @@
 function createExhibition(openWall){
+const wallX=[-5.58,-3.06,3.06,5.58,0];
 const shots=[
  ['Entrance',-.18,2.55,9.38,0,2.11,-1.55,54],
  ['Overlook',6.65,4.11,8,-1.1,1.73,-1.17,54],
@@ -7,7 +8,7 @@ const shots=[
  ['Edit console',-4.685,1.86,5.6,-4.685,1.68,2.85,44],
  ['Robotics',6.49,2.12,3,3.96,1.94,.43,62],
  ['Reverse angle',1,2.66,-7.65,0,1.8,2.4,54],
- ...['Food & Beverage','Hospitality','Interiors','Real Estate'].map((name,i)=>{const x=[-5.58,-3.06,3.06,5.58][i];return [name,x,2.32,-4.01,x,2.32,-8.358,47]})
+ ...['Food & Beverage','Hospitality','Interiors','Real Estate','Best Work'].map((name,i)=>{const x=wallX[i];return [name,x,2.32,i===4?-3.55:-4.01,x,2.32,-8.358,47]})
 ];
  const $=id=>document.getElementById(id),clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
  const canvas=$('roomMesh'),ctx=canvas.getContext('2d',{alpha:false}),hero=document.querySelector('.hero'),bar=$('cameraBar'),views=$('views');
@@ -22,7 +23,7 @@ const shots=[
  }
  function choose(i){
   angle=(i+shots.length)%shots.length;views.selectedIndex=angle;target=pose(angle);
-  $('cameraHint').textContent=angle>=7?'Tap the photo again to open · ↺ to return':matchMedia('(pointer:coarse)').matches?'Drag to turn · Swipe to move · Tap to zoom':'Drag to look · Scroll to move · Click to zoom';
+  $('cameraHint').textContent=angle>=7?'Tap the card again to open · ↺ to return':matchMedia('(pointer:coarse)').matches?'Drag to turn · Swipe to move · Tap to zoom':'Drag to look · Scroll to move · Click to zoom';
   if(eye)eye[3]+=2*Math.PI*Math.round((target[3]-eye[3])/(2*Math.PI))
  }
  shots.forEach((s,i)=>views.add(new Option(s[0],i)));choose(0);eye=target.slice();
@@ -36,7 +37,7 @@ const shots=[
   console.warn('Using the workshop render on this device.');
  }
  try{
-  worker=new Worker('studio-worker.js?v=orbit1');
+  worker=new Worker('studio-worker.js?v=wall05');
   worker.onmessage=({data})=>{
     if(data.status==='error'){console.warn(data.message);fail();return}
     if(data.status==='ready'){gpu=data.gpu;ready=true;return}
@@ -68,7 +69,7 @@ const shots=[
  window.addEventListener('keyup',e=>delete keys[e.key.toLowerCase()]);
  window.addEventListener('blur',()=>{keys={};drag=null});
 
- // Intersect the displayed camera ray with the four back-wall meshes.
+ // Intersect the displayed camera ray with the five back-wall meshes.
  function panelAt(e){
   if(!shown)return -1;
   const r=canvas.getBoundingClientRect(),[x,y,z,t,p,f]=shown;
@@ -76,8 +77,10 @@ const shots=[
   const u=(2*(e.clientX-r.left)-r.width)*k/r.height,v=(1-2*(e.clientY-r.top)/r.height)*k;
   const a=Math.cos(p)-v*Math.sin(p),dz=u*Math.sin(t)-a*Math.cos(t);
   if(dz>=0)return -1;
+  const center=(-8.26-z)/dz;
+  if(Math.abs(x+center*(a*Math.sin(t)+u*Math.cos(t)))<=1.04&&Math.abs(y+center*(Math.sin(p)+v*Math.cos(p))-2.32)<=1.485)return 4;
   const d=(-8.358-z)/dz,Y=y+d*(Math.sin(p)+v*Math.cos(p)),X=x+d*(a*Math.sin(t)+u*Math.cos(t));
-  return Y<.53||Y>3.86?-1:[-5.58,-3.06,3.06,5.58].findIndex(cx=>Math.abs(X-cx)<1.13)
+  return Y<.53||Y>3.86?-1:wallX.findIndex(cx=>cx!==0&&Math.abs(X-cx)<1.13)
  }
  hero.addEventListener('pointerdown',e=>{
   if(!enabled||!e.isPrimary||e.button!==0||bar.contains(e.target))return;

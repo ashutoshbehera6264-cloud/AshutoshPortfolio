@@ -208,22 +208,22 @@ async function software(g,ab,start,slice){
  c.width=384;c.height=576;
  const unpack=i=>{
   const a=g.accessors[i],v=g.bufferViews[a.bufferView],Ty=({5126:Float32Array,5125:Uint32Array,5123:Uint16Array,5121:Uint8Array})[a.componentType];
-  return new Ty(ab,start+(v.byteOffset||0)+(a.byteOffset||0),a.count*({SCALAR:1,VEC3:3,VEC4:4,VEC2:2}[a.type]))
+  return v.data||new Ty(ab,start+(v.byteOffset||0)+(a.byteOffset||0),a.count*({SCALAR:1,VEC3:3,VEC4:4,VEC2:2}[a.type]))
  };
- replaceMedia=(i,img)=>{const w=c.width=i>=4?1280:384,h=c.height=i>=4?720:576;ctx.drawImage(img,0,0,w,h);textures[i]={w,h,data:new Uint32Array(ctx.getImageData(0,0,w,h).data.buffer)}};
+ replaceMedia=(i,img)=>{const w=c.width=img.width,h=c.height=img.height;ctx.drawImage(img,0,0,w,h);textures[i]={w,h,data:new Uint32Array(ctx.getImageData(0,0,w,h).data.buffer)}};
 
  let mats=[];
  for(const [i,im] of g.images.entries()){
-  if(i>=6&&(i-6)%3!==0)continue;
+  if(i!==g.goldSlot&&i>=6&&(i-6)%3!==0)continue;
   const img=im.cover||await createImageBitmap(new Blob([slice(g.bufferViews[im.bufferView])],{type:im.mimeType}));
-  if(i<6)replaceMedia(i,img);
+  if(i<6||i===g.goldSlot)replaceMedia(i,img);
   else{c.width=c.height=512;ctx.drawImage(img,0,0);mats[i]=ctx.getImageData(0,0,512,512).data;c.width=384;c.height=576}
   img.close()
  }
  function pack(r,g,b){return (255<<24)|(Math.min(255,b)<<16)|(Math.min(255,g)<<8)|Math.min(255,r)}
  for(const mesh of g.meshes)for(const prim of mesh.primitives){
   const m=g.materials[prim.material],pm=m.pbrMetallicRoughness||{},tex=pm.baseColorTexture?g.textures[pm.baseColorTexture.index].source:-1;
-  const pos=unpack(prim.attributes.POSITION),n=unpack(prim.attributes.NORMAL),ix=unpack(prim.indices),uv=tex<0||tex>=6?null:unpack(prim.attributes.TEXCOORD_0);
+  const pos=unpack(prim.attributes.POSITION),n=unpack(prim.attributes.NORMAL),ix=unpack(prim.indices),uv=tex<0||tex>=6&&tex!==g.goldSlot?null:unpack(prim.attributes.TEXCOORD_0);
 
   const C=(m.emissiveFactor||pm.baseColorFactor||[1,1,1]).map(t=>Math.sqrt(t)*255);
   const color=new Float32Array(pos.length),ao=unpack(prim.attributes._LIGHT),metal=pm.metallicFactor??1,em=!!m.emissiveFactor,floor=m.name==='Polished terrazzo',map=mats[tex];
@@ -289,7 +289,7 @@ async function software(g,ab,start,slice){
      let tx=(v*az*uv[ia*2]+u*bz*uv[ib*2]+w*cz*uv[ic*2])/z;
      let ty=(v*az*uv[ia*2+1]+u*bz*uv[ib*2+1]+w*cz*uv[ic*2+1])/z;
      const pixel=texture.data[(tx*(texture.w-1)|0)+(ty*(texture.h-1)|0)*texture.w];
-     const gain=lights[active.tex<4?4+active.tex:1];
+     const gain=displayLight(active.tex,g);
      buf[i]=gain===1?pixel:pack(5+(pixel&255)*gain,6+((pixel>>8)&255)*gain,9+((pixel>>16)&255)*gain)
     }else{
      let A=ia*3,B=ib*3,C=ic*3,l=v*az/z,m=u*bz/z,k=1-l-m;
@@ -348,7 +348,7 @@ async function software(g,ab,start,slice){
     if(flash&&!em)h+=flash*(d.spill?d.spill[i/3]:windowSpill(pos,n,i,metal));
     color[i]=Math.max(0,base[i]*gain+h*.89);color[i+1]=Math.max(0,base[i+1]*gain+h*.96);color[i+2]=Math.max(0,base[i+2]*gain+h*1.09)
    }
-   let img=tex<6?textures[tex]:null;
+   let img=textures[tex];
    for(let j=0;j<ix.length;j+=3){
     let a=ix[j]*3,b=ix[j+1]*3,c=ix[j+2]*3;
 
@@ -519,6 +519,52 @@ function installEmblem(g,ab,start,model){
  const edge=g.accessors.push({...a,byteOffset:(a.byteOffset||0)+faces*2,count:trim})-1;
  mesh.primitives.push({...body,material:15,indices:edge})
 }
+// Bake the same foil artwork and unnumbered plates as the Work gallery.
+async function mountCards(g){
+ const load=async name=>{
+  const r=await fetch('assets/'+name+'.webp');
+  if(!r.ok)throw Error('Missing card artwork');
+  return createImageBitmap(await r.blob())
+ };
+ const font=new FontFace('CardDisplay','url(assets/display.ttf)',{weight:'700'});
+ const [silver,gold]=await Promise.all([load('diamond'),load('gold'),font.load().then(f=>self.fonts.add(f)).catch(()=>{})]);
+ const labels=['FOOD & BEVERAGE','HOSPITALITY','INTERIOR','REAL ESTATE'];
+ function face(i){
+  const special=i===4,panel=new OffscreenCanvas(524,750),c=panel.getContext('2d');
+  if(special)c.drawImage(gold,0,0,524,750);
+  else c.drawImage(silver,(i%2)*524.5,i>=2?749.5:0,524.5,749.5,0,0,524,750);
+  function plate(x,y,w,h,points,colors){
+   const grad=c.createLinearGradient(x,y,x+w,y+h);
+   colors.forEach((color,n)=>grad.addColorStop(n/(colors.length-1),color));
+   c.fillStyle=grad;c.beginPath();
+   for(const [a,b] of points)c.lineTo(x+a*w,y+b*h);
+   c.closePath();c.fill()
+  }
+  if(!special){
+   plate(110,465,301,37,[[.05,0],[.95,0],[1,.5],[.95,1],[.05,1],[0,.5]],['#aaa8a5','#e9e6df','#c4c1bd','#dedad5','#aaa8a6']);
+   c.font='700 29px CardDisplay, sans-serif';c.textAlign='center';c.fillStyle='#211d1b';
+   c.fillText(labels[i],261,494,266)
+  }
+  const y=special?644:638;
+  plate(177,y,167,35,[[.13,0],[.87,0],[1,1],[0,1]],special?['#ca8513','#ffed97','#ffd052','#c88414']:['#858389','#dedcd7','#b7b6b4','#79787b']);
+  c.fillStyle=special?'#865008':'#494650';
+  c.fillRect(215,y+17,31,2);c.fillRect(276,y+17,31,2);
+  c.translate(261,y+18);c.rotate(Math.PI/4);c.fillRect(-7,-7,14,14);
+  return panel.transferToImageBitmap()
+ }
+ for(let i=0;i<4;i++)g.images[i].cover=face(i);
+ // Share a side display's indices, normals and UVs, with a wider center panel.
+ const source=g.meshes.find(m=>m.name==='Screen • food').primitives[0];
+ const xyz=new Float32Array([-1.04,.835,-8.26,1.04,.835,-8.26,1.04,3.805,-8.26,-1.04,3.805,-8.26]);
+ const bufferView=g.bufferViews.push({data:xyz,byteLength:xyz.byteLength})-1;
+ const POSITION=g.accessors.push({bufferView,count:4,componentType:5126,type:'VEC3'})-1;
+ g.goldSlot=g.images.push({cover:face(4)})-1;
+ const index=g.textures.push({source:g.goldSlot})-1;
+ const material=g.materials.push({name:'Gold edition',pbrMetallicRoughness:{baseColorTexture:{index}}})-1;
+ g.meshes.push({name:'Best Work',primitives:[{...source,material,attributes:{...source.attributes,POSITION}}]});
+ silver.close();gold.close()
+}
+function displayLight(slot,g){return lights[slot===g.goldSlot?0:slot<4?4+slot:1]}
 async function init(){
  const emblem=fetch('assets/emblem.bin').then(r=>new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()).catch(()=>null);
 
@@ -535,30 +581,8 @@ async function init(){
  const zipped=new Blob(parts);
  const ab=await new Response(zipped.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
  const jlen=new DataView(ab).getUint32(12,true),g=JSON.parse(new TextDecoder().decode(new Uint8Array(ab,20,jlen))),start=28+jlen;
- const slice=v=>new Uint8Array(ab,start+(v.byteOffset||0),v.byteLength);
- // Compose the category art once, directly on the four wall meshes.
- await Promise.all(g.images.slice(0,4).map(async(im,i)=>{
-  const panel=new OffscreenCanvas(384,576),c=panel.getContext('2d');
-  let img;
-  try{
-   const response=await fetch('assets/cover-'+i+'.jpg');
-   if(!response.ok)throw Error('Cover unavailable');
-   img=await createImageBitmap(await response.blob())
-  }catch{
-   img=await createImageBitmap(new Blob([slice(g.bufferViews[im.bufferView])],{type:im.mimeType}))
-  }
-  const scale=Math.max(384/img.width,576/img.height);
-  c.drawImage(img,(384-img.width*scale)/2,(576-img.height*scale)/2,img.width*scale,img.height*scale);
-  img.close();
-  const shade=c.createLinearGradient(0,370,0,576);
-  shade.addColorStop(0,'rgba(4,5,9,0)');shade.addColorStop(1,'rgba(4,5,9,.97)');
-  c.fillStyle=shade;c.fillRect(0,370,384,206);
-  c.fillStyle='#b71920';c.fillRect(0,0,102,112);
-  c.fillStyle='#fff';c.textAlign='center';c.font='bold 90px sans-serif';c.fillText(String(i+1),51,88);
-  c.textAlign='left';c.font='bold 40px sans-serif';
-  c.fillText(['FOOD & BEVERAGE','HOSPITALITY','INTERIORS','REAL ESTATE'][i],18,544,348);
-  im.cover=panel.transferToImageBitmap()
- }));
+ const slice=v=>v.data||new Uint8Array(ab,start+(v.byteOffset||0),v.byteLength);
+ await mountCards(g).catch(e=>console.warn('Using embedded screens',e));
  const model=await emblem;if(model)installEmblem(g,ab,start,model);
  await composeDesk(g,ab,start,slice);
  if(!gl)return software(g,ab,start,slice);
@@ -597,7 +621,7 @@ async function init(){
  uniform vec3 eye,col,emit;
  uniform float metal,rough,mirror,flash;
  uniform int mode;
- uniform float cueLevel[8],screenGain;
+ uniform float cueLevel[8],screenGain,goldPhase;
  float zonePower(){
   if(p.z < -7. && abs(p.x)>1.7)return p.x<0.?(p.x< -4.32?cueLevel[4]:cueLevel[5]):(p.x<4.32?cueLevel[6]:cueLevel[7]);
   return p.x< -2.6?cueLevel[1]:p.x>2.6?(p.z>2.?cueLevel[2]:cueLevel[3]):cueLevel[0];
@@ -659,7 +683,14 @@ async function init(){
    frag=vec4(texture(poster,skyUV).rgb+flash*texture(normalMap,skyUV).rgb,1.);return;
   }
   if(mirror<0.&&p.y<.01)discard;
-  if(mode==2){frag=vec4(mix(vec3(.02,.024,.035),texture(poster,uv).rgb,screenGain),1.);return;}
+  if(mode==2){
+   vec3 card=texture(poster,uv).rgb;
+   if(goldPhase>=0.){
+    float d=abs(uv.x+.45*uv.y-(goldPhase*4.4-.25));
+    card+=(1.-smoothstep(0.,.12,d))*vec3(.33,.27,.15);
+   }
+   frag=vec4(mix(vec3(.02,.024,.035),card,screenGain),1.);return;
+  }
   if(mode==3){frag=vec4(vec3(.14,.195,.245)+haze(),1.);return;}
   vec3 N=normalize(n),V=normalize(eye*vec3(1.,mirror,1.)-p);
   if(dot(N,V)<0.)N=-N;
@@ -733,7 +764,7 @@ async function init(){
   for(const v of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,v,gl.CLAMP_TO_EDGE)
  }
  for(let im of g.images){
-  let t=gl.createTexture(),img=im.cover||await createImageBitmap(new Blob([slice(g.bufferViews[im.bufferView])],{type:im.mimeType}));tex(t,img);if(images.length>=6){
+  let t=gl.createTexture(),img=im.cover||await createImageBitmap(new Blob([slice(g.bufferViews[im.bufferView])],{type:im.mimeType}));tex(t,img);if(images.length>=6||images.length<4){if(images.length>=6&&images.length!==g.goldSlot)
    for(const v of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,v,gl.REPEAT);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
   }images.push(t);img.close()
@@ -802,7 +833,7 @@ async function init(){
    gl.uniform3fv(u('col'),(pm.baseColorFactor||[1,1,1,1]).slice(0,3));gl.uniform3fv(u('emit'),m.emissiveFactor||[0,0,0]);
    gl.uniform1f(u('rough'),pm.roughnessFactor??1);gl.uniform1f(u('metal'),pm.metallicFactor??1);gl.uniform1i(u('mode'),mode);
    let src=pm.baseColorTexture?g.textures[pm.baseColorTexture.index].source:0;
-   if(mode===2)gl.uniform1f(u('screenGain'),lights[src<4?4+src:1]);
+   if(mode===2){gl.uniform1f(u('screenGain'),displayLight(src,g));gl.uniform1f(u('goldPhase'),src===g.goldSlot?(phase*3/(2*Math.PI))%1:-1)}
    gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,images[src+2]||images[0]);
    gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,images[src+1]||images[0]);
    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t||images[0]);
