@@ -13,7 +13,20 @@ const pools=[
 // Center, desk, near camera, far camera, four panels. Robot shares far camera.
 const lights=new Float32Array(8).fill(1),channels=[1,2,3,0,3];
 const nominal=pools.map(b=>b[6]);
+// One cue unit is 480 ms. The fourth silver screen reaches full power at 7.625.
+let goldGain=0;
+function goldPower(cue){
+ const ms=(cue-8)*480;
+ const rise=(start,duration)=>{
+  const t=clamp((ms-start)/duration,0,1);
+  return t*t*(3-2*t)
+ };
+ return .58*(rise(0,60)-rise(120,60))
+       + .86*(rise(260,60)-rise(400,60))
+       + rise(540,180)
+}
 function setPower(cue){
+ goldGain=goldPower(cue);
  for(let i=0;i<8;i++){
   const t=clamp((cue-i)*1.6,0,1);
   lights[i]=t*t*(3-2*t)
@@ -191,7 +204,7 @@ self.onmessage=async ({data})=>{
    gl=canvas.getContext('webgl2',{antialias:true,alpha:false});
    await init();return
   }
-  setPower(data.cue??8);updateArm(data.robot??-1);spinRings(data.spin||0);
+  setPower(data.cue??9.5);updateArm(data.robot??-1);spinRings(data.spin||0);
   flash=data.flash||0;if(flash)strike=data.strike;eye=data.eye;need=data.moving;innerWidth=data.w;innerHeight=data.h;devicePixelRatio=data.dpr;
   paint();
   const frame=canvas.transferToImageBitmap();
@@ -446,7 +459,7 @@ async function software(g,ab,start,slice){
     d.n[i]=c*d.norm[i]-s*d.norm[i+2];d.n[i+2]=s*d.norm[i]+c*d.norm[i+2]
    }
   }
-  const key=phase+':'+yaw+':'+eye.join()+':'+innerWidth+':'+innerHeight+':'+lights.join()+':'+flash+':'+strike+':'+need;
+  const key=phase+':'+yaw+':'+eye.join()+':'+innerWidth+':'+innerHeight+':'+lights.join()+':'+goldGain+':'+flash+':'+strike+':'+need;
   if(old!==key){old=key;pass(true)}
   pass(false)
 
@@ -564,7 +577,7 @@ async function mountCards(g){
  g.meshes.push({name:'Best Work',primitives:[{...source,material,attributes:{...source.attributes,POSITION}}]});
  silver.close();gold.close()
 }
-function displayLight(slot,g){return lights[slot===g.goldSlot?0:slot<4?4+slot:1]}
+function displayLight(slot,g){return slot===g.goldSlot?goldGain:lights[slot<4?4+slot:1]}
 async function init(){
  const emblem=fetch('assets/emblem.bin').then(r=>new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()).catch(()=>null);
 

@@ -14,6 +14,7 @@ const shots=[
  const canvas=$('roomMesh'),ctx=canvas.getContext('2d',{alpha:false}),hero=document.querySelector('.hero'),bar=$('cameraBar'),views=$('views');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  let spinTime=0,spinTick=0;
+ const powerEnd=9.5;
  let power=0,powerTick=0;
  let stormTime=0,stormTick=0;
  let worker,busy=false,gpu=false,ready=false,enabled=false,angle=0,target,eye,keys={},old='',drag=null,previous=0,lastSent=0,sent=null,shown=null;
@@ -37,7 +38,7 @@ const shots=[
   console.warn('Using the workshop render on this device.');
  }
  try{
-  worker=new Worker('studio-worker.js?v=wall05');
+  worker=new Worker('studio-worker.js?v=goldcue1');
   worker.onmessage=({data})=>{
     if(data.status==='error'){console.warn(data.message);fail();return}
     if(data.status==='ready'){gpu=data.gpu;ready=true;return}
@@ -140,8 +141,12 @@ const shots=[
   if(busy||now-lastSent<(gpu?25:55))return;
   // Latch on entry. Cap elapsed time so slow renders still show each cue.
   if(j>=.82||powerTick){
-   if(paused||reduced.matches||j>1.35)power=8;
-   else if(powerTick)power=Math.min(8,power+Math.min(175,now-powerTick)/480);
+   if(paused||reduced.matches||j>1.35)power=powerEnd;
+   else if(powerTick){
+    // Keep both brief gold pulses visible even on slower software renders.
+    const step=Math.min(power>=7.625?80:175,now-powerTick);
+    power=Math.min(powerEnd,power+step/480)
+   }
    powerTick=now;
   }
   const cue=Math.round(power*24)/24;
