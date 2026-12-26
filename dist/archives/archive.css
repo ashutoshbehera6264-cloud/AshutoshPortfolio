@@ -47,3 +47,11 @@ header .back{background:#18120ec9;border-color:#8e7959;font-size:12px}
 #stationRecord .record-section{font-size:12px;letter-spacing:.12em;color:#efbc70;margin:7px 0 0}
 #stationRecord .record-link{display:block;text-align:left;font-size:12px;overflow-wrap:anywhere}
 #stationRecord .record-list{margin:0;padding:0 0 0 18px;font-size:12px;line-height:1.7}
+
+.bottom #askGuide{width:60px;height:60px;padding:0;border:0;background:transparent;border-radius:50%;box-shadow:none;transition:transform .18s ease}
+#askGuide picture,#askGuide img{display:block;width:100%;height:100%;object-fit:contain}
+#askGuide img{filter:drop-shadow(0 3px 5px #000b)}
+.bottom #askGuide:hover{transform:scale(1.08)}
+.bottom #askGuide:active{transform:scale(.95)}
+@media(max-width:700px){.bottom #askGuide{width:48px;height:48px}}
+@media(prefers-reduced-motion:reduce){.bottom #askGuide{transition:none}}

@@ -13,3 +13,14 @@
 #guideQuestion{min-width:0;flex:1}
 #guideMic{font-size:11px}
 @media(max-width:700px){#siteGuide{bottom:100px;right:10px}#guidePanel{max-height:65vh}}
+
+/* Character-only assistant launcher: lightweight render of the existing rig. */
+#siteGuide #guideLaunch{display:block;margin-left:auto;width:76px;height:76px;border:0;border-radius:50%;padding:0;background:transparent;box-shadow:none;transition:transform .18s ease}
+#guideLaunch picture,#guideLaunch img{display:block;width:100%;height:100%;object-fit:contain}
+#guideLaunch img{filter:drop-shadow(0 3px 5px #000b)}
+#siteGuide #guideLaunch:hover{background:transparent;transform:scale(1.08)}
+#siteGuide #guideLaunch:active{transform:scale(.95)}
+#siteGuide #guideLaunch:focus-visible{outline:1px solid #ffc36c;outline-offset:3px}
+#guidePanel{bottom:82px}
+@media(max-width:700px){#siteGuide #guideLaunch{width:62px;height:62px}#guidePanel{bottom:68px}}
+@media(prefers-reduced-motion:reduce){#siteGuide #guideLaunch{transition:none}}
