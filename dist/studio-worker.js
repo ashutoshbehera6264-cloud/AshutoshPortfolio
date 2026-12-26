@@ -16,14 +16,16 @@ const nominal=pools.map(b=>b[6]);
 // One cue unit is 480 ms. The fourth silver screen reaches full power at 7.625.
 let goldGain=0;
 function goldPower(cue){
- const ms=(cue-8)*480;
- const rise=(start,duration)=>{
-  const t=clamp((ms-start)/duration,0,1);
-  return t*t*(3-2*t)
- };
- return .58*(rise(0,60)-rise(120,60))
-       + .86*(rise(260,60)-rise(400,60))
-       + rise(540,180)
+ // Uneven ignition, a weak sputter, then a hard cut to steady power.
+ const ms=Math.round((cue-8)*480);
+ if(ms<0)return 0;
+ if(ms<40)return .68;
+ if(ms<100)return 0;
+ if(ms<140)return .94;
+ if(ms<180)return .42;
+ if(ms<220)return .5;
+ if(ms<340)return 0;
+ return 1
 }
 function setPower(cue){
  goldGain=goldPower(cue);
@@ -204,7 +206,7 @@ self.onmessage=async ({data})=>{
    gl=canvas.getContext('webgl2',{antialias:true,alpha:false});
    await init();return
   }
-  setPower(data.cue??9.5);updateArm(data.robot??-1);spinRings(data.spin||0);
+  setPower(data.cue??9);updateArm(data.robot??-1);spinRings(data.spin||0);
   flash=data.flash||0;if(flash)strike=data.strike;eye=data.eye;need=data.moving;innerWidth=data.w;innerHeight=data.h;devicePixelRatio=data.dpr;
   paint();
   const frame=canvas.transferToImageBitmap();
