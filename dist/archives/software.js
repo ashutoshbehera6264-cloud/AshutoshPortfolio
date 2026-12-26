@@ -1,3 +1,4 @@
+import {makeTimelines} from './timelines.js?v=1';
 // CPU depth-buffer renderer for devices without WebGL 2.
 export function software(canvas,meta,buf,getCamera,reduced,status){
  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas rendering is unavailable.');
@@ -19,16 +20,17 @@ export function software(canvas,meta,buf,getCamera,reduced,status){
   for(let i=0;i<m.ic;i++)ix[i]=view.getUint32(i*4,true);
   return {...m,pos,light,ix,palette,q:new Float32Array(m.vc*3)}
  });
- let last=0,prev='',frame,W,H,pixels,depth;
+ const screens=makeTimelines(reduced.matches,.65);
+ let last=0,prev='',frame,W,H,pixels,depth,background;
  function draw(now){requestAnimationFrame(draw);if(document.hidden||now-last<45)return;
   const {current,moving}=getCamera(Math.min(.12,(now-last)/1000));last=now;
   const cssW=canvas.clientWidth,cssH=canvas.clientHeight,ratio=cssW/cssH,scale=Math.min(1,(moving?720:1280)/Math.max(cssW,cssH));
   const w=Math.max(1,Math.round(cssW*scale)),h=Math.max(1,Math.round(cssH*scale)),key=current.map(x=>x.toFixed(3)).join(',')+w+','+h;
-  if(key===prev)return;prev=key;
-  if(W!==w||H!==h){W=canvas.width=w;H=canvas.height=h;frame=ctx.createImageData(W,H);pixels=new Uint32Array(frame.data.buffer);depth=new Float32Array(W*H)}
-  pixels.fill(0xff0b1117);depth.fill(0);
+  const changed=key!==prev;if(!changed&&reduced.matches)return;prev=key;
+  if(W!==w||H!==h){W=canvas.width=w;H=canvas.height=h;frame=ctx.createImageData(W,H);pixels=new Uint32Array(frame.data.buffer);depth=new Float32Array(W*H);background=new Uint32Array(W*H)}
   const [ex,ey,ez,a,b,l]=current,sa=Math.sin(a),ca=Math.cos(a),sb=Math.sin(b),cb=Math.cos(b);
   const f=(36/l)*.5,horizontal=Math.max(f,f/Math.max(.75,ratio)),vertical=Math.max(horizontal/ratio,.36),lens=.5*H/vertical;
+  if(changed){pixels.fill(0xff0b1117);depth.fill(0);
   for(const g of groups){let {pos,q,ix,light,palette}=g;
    for(let j=0;j<pos.length;j+=3){const x=pos[j]-ex,y=pos[j+1]-ey,z=pos[j+2]-ez,forward=x*sa+y*ca,dist=forward*cb+z*sb;
     q[j]=W*.5+lens*(x*ca-y*sa)/Math.max(.07,dist);q[j+1]=H*.5-lens*(z*cb-forward*sb)/Math.max(.07,dist);q[j+2]=dist>.075?1/dist:0}
@@ -41,6 +43,36 @@ export function software(canvas,meta,buf,getCamera,reduced,status){
     const ustep=(by-cy)/den,vstep=(cy-ay)/den,la=light[ia],lb=light[ib],lc=light[ic];
     for(let y=y0;y<=y1;y++){let u=((by-cy)*(x0-cx)+(cx-bx)*(y-cy))/den,v=((cy-ay)*(x0-cx)+(ax-cx)*(y-cy))/den,k=y*W+x0;
      for(let x=x0;x<=x1;x++,k++,u+=ustep,v+=vstep){if(u<0||v<0||u+v>1)continue;const w=1-u-v,z=u*az+v*bz+w*cz;if(z<=depth[k])continue;depth[k]=z;pixels[k]=palette[Math.min(255,Math.max(0,Math.round((u*az*la+v*bz*lb+w*cz*lc)/z)))]}
+    }
+   }
+  }
+  background.set(pixels);
+  }else pixels.set(background);
+  // Project only the animated screens over the cached room. This leaves the
+  // expensive rasterizer idle while the camera is stationary. Per-pixel depth
+  // tests keep the displays behind the desk, columns and any intervening furniture.
+  for(const d of screens){
+   if(ey>=d.y)continue;
+   const corners=[];
+   for(const wx of [d.x-d.w/2,d.x+d.w/2])for(const wz of [d.z-d.h/2,d.z+d.h/2]){
+    const x=wx-ex,y=d.y-ey,z=wz-ez,front=x*sa+y*ca,dist=front*cb+z*sb;
+    if(dist<=.075){corners.length=0;break}
+    corners.push([W*.5+lens*(x*ca-y*sa)/dist,H*.5-lens*(z*cb-front*sb)/dist]);
+   }
+   if(corners.length!==4)continue;
+   const x0=Math.max(0,Math.floor(Math.min(...corners.map(v=>v[0])))),x1=Math.min(W-1,Math.ceil(Math.max(...corners.map(v=>v[0]))));
+   const y0=Math.max(0,Math.floor(Math.min(...corners.map(v=>v[1])))),y1=Math.min(H-1,Math.ceil(Math.max(...corners.map(v=>v[1]))));
+   if(x1<=x0||y1<=y0)continue;
+   d.paint(now/1000);const tex=new Uint32Array(d.ctx.getImageData(0,0,d.width,d.height).data.buffer);
+   for(let py=y0;py<=y1;py++){
+    const v=(H*.5-py)/lens,rayZ=sb+cb*v,rayY0=ca*(cb-sb*v),rayX0=sa*(cb-sb*v);
+    for(let px=x0;px<=x1;px++){
+     const u=(px-W*.5)/lens,rayY=rayY0-sa*u;if(rayY<=0)continue;
+     const t=(d.y-ey)/rayY;if(t<=.075||1/t<=depth[py*W+px])continue;
+     const tx=(ex+t*(rayX0+ca*u)-d.x)/d.w+.5,ty=.5-(ez+t*rayZ-d.z)/d.h;
+     if(tx<0||tx>=1||ty<0||ty>=1)continue;
+     const color=tex[Math.floor(ty*d.height)*d.width+Math.floor(tx*d.width)];
+     if((color>>>24)>=128)pixels[py*W+px]=color;
     }
    }
   }

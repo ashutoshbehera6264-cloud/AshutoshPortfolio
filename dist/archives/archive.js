@@ -76,11 +76,11 @@ async function run(){
    return {current,moving:current.some((v,i)=>Math.abs(v-target[i])>.002)}
  };
  if(!gl){
-  const {software}=await import('./software.js?v=3');
+  const {software}=await import('./software.js?v=5');
   software(canvas,meta,buf,getCamera,reduced,status);
   return;
  }
- const {cinema}=await import('./cinema.js?v=3');
+ const {cinema}=await import('./cinema.js?v=5');
  cinema(gl,canvas,meta,buf,getCamera,status);
 }
 run().catch(e=>{status.textContent=e.message;console.error(e)});

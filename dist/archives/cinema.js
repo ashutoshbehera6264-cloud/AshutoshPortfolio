@@ -1,4 +1,5 @@
-// Static set: bake shadow depth + reflection probes once on GPU, then render only when camera moves.
+// Static set: bake shadow depth + reflection probes once; animate just the peripheral screens.
+import {makeTimelines} from "./timelines.js?v=1";
 const vertex=`#version 300 es
 precision highp float;
 layout(location=0)in vec3 position; layout(location=1)in vec3 normal;layout(location=2)in float baked;
@@ -125,6 +126,19 @@ void main(){
  if(pass!=2){float distance=length(eye-p);float haze=1.-exp(-distance*.0024);color=mix(color,vec3(.18,.105,.044),haze);}
  vec3 graded=srgb(film(color));frag=vec4(graded,pass==0?clamp(length(eye-p)/40.,0.,1.):1.);
 }`;
+const timelineVert=`#version 300 es
+precision highp float;
+uniform vec3 eye,F,R,U,center;uniform vec2 lens,size;
+out vec2 uv;out vec3 p;
+void main(){uv=vec2(float(gl_VertexID&1),float(gl_VertexID>>1));
+ p=center+vec3((uv.x-.5)*size.x,0.,(.5-uv.y)*size.y);
+ vec3 d=p-eye;float z=dot(d,F);gl_Position=vec4(dot(d,R)*lens.x,dot(d,U)*lens.y,z*1.001-.14,z);
+}`;
+const timelineFrag=`#version 300 es
+precision highp float;
+in vec2 uv;in vec3 p;uniform vec3 eye;uniform sampler2D screen;out vec4 frag;
+void main(){vec4 c=texture(screen,uv);if(c.a<.5)discard;frag=vec4(c.rgb,clamp(length(eye-p)/40.,0.,1.));}
+`;
 const opticalVert=`#version 300 es
 precision highp float;
 out vec2 uv;
@@ -217,6 +231,33 @@ export function cinema(gl,canvas,meta,buf,getCamera,status){
   if(samples>1){gl.bindFramebuffer(gl.FRAMEBUFFER,multisampleFB);gl.bindRenderbuffer(gl.RENDERBUFFER,multisampleColor);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,samples,gl.RGBA8,W,H);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,multisampleColor);gl.bindRenderbuffer(gl.RENDERBUFFER,multisampleDepth);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,samples,gl.DEPTH_COMPONENT24,W,H);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,multisampleDepth);check()}
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
  }
+ // Lightweight display pass. The cached static scene and its depth buffer
+ // are reused while the camera is still, even though the screens keep playing.
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ const screens=makeTimelines(reduced.matches).map(d=>{
+  const texture=gl.createTexture();gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,texture);
+  d.paint(0);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,d.canvas);
+  for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+  return {...d,texture};
+ });
+ const timelineProgram=program(gl,timelineVert,timelineFrag),timelineVAO=gl.createVertexArray();
+ const tu=Object.fromEntries(['eye','F','R','U','center','lens','size','screen'].map(n=>[n,gl.getUniformLocation(timelineProgram,n)]));
+ let lastPaint=-Infinity;
+ function paintScreens(now){
+  gl.activeTexture(gl.TEXTURE5);
+  for(const d of screens){d.paint(now/1000);gl.bindTexture(gl.TEXTURE_2D,d.texture);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,d.canvas)}
+  lastPaint=now;
+ }
+ function projectScreens(eye,F,R,U,lens){
+  gl.useProgram(timelineProgram);gl.bindVertexArray(timelineVAO);
+  gl.uniform3fv(tu.eye,eye);gl.uniform3fv(tu.F,F);gl.uniform3fv(tu.R,R);gl.uniform3fv(tu.U,U);gl.uniform2fv(tu.lens,lens);gl.uniform1i(tu.screen,5);
+  gl.activeTexture(gl.TEXTURE5);gl.depthMask(false);
+  for(const d of screens){
+   if(eye[1]>=d.y)continue;
+   gl.uniform3f(tu.center,d.x,d.y,d.z);gl.uniform2f(tu.size,d.w,d.h);gl.bindTexture(gl.TEXTURE_2D,d.texture);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  }
+  gl.depthMask(true);
+ }
  let last=0,prior='',raf=0,quality=1,slow=0,disposed=false;
  function draw(now){
   if(disposed)return;raf=requestAnimationFrame(draw);
@@ -226,20 +267,24 @@ export function cinema(gl,canvas,meta,buf,getCamera,status){
   if(moving&&dt>.036){if(++slow>3){quality=Math.max(.53,quality*.92);slow=0}}else if(moving&&dt<.021){quality=Math.min(1,quality+.008);slow=0}
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
   const dpr=Math.min(devicePixelRatio||1,1.5,1800/Math.max(w,h))*(moving?(Math.round(quality*10)/10)*.83:1),W=Math.max(1,Math.round(w*dpr)),H=Math.max(1,Math.round(h*dpr));
-  const key=current.map(x=>x.toFixed(4)).join(',')+W+','+H;if(key===prior)return;prior=key;
+  const key=current.map(x=>x.toFixed(4)).join(',')+W+','+H,changed=key!==prior,animate=!reduced.matches&&now-lastPaint>=40;
+  if(!changed&&!animate)return;prior=key;if(animate)paintScreens(now);
   if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
   const [x,y,z,a,b,l]=current,F=[Math.sin(a)*Math.cos(b),Math.cos(a)*Math.cos(b),Math.sin(b)],R=unit(cross(F,[0,0,1])),U=unit(cross(R,F)),ratio=W/H;
   const f=(36/l)*.5,horizontal=Math.max(f,f/Math.max(.75,ratio)),vertical=Math.max(horizontal/ratio,.36),lens=[1/(vertical*ratio),1/vertical];
   // Floor reflection pass uses a true mirrored camera and the same set geometry.
-  mirrorSize(W*(moving?.30:.50),H*(moving?.30:.50));
+  if(changed){mirrorSize(W*(moving?.30:.50),H*(moving?.30:.50));
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,dummy);gl.bindFramebuffer(gl.FRAMEBUFFER,mirrorFB);gl.viewport(0,0,mw,mh);
   scene([x,y,-z],[F[0],F[1],-F[2]],R,[U[0],U[1],-U[2]],lens,1,mw,mh);
+  projectScreens([x,y,-z],[F[0],F[1],-F[2]],R,[U[0],U[1],-U[2]],lens);gl.activeTexture(gl.TEXTURE2);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,mirror);gl.generateMipmap(gl.TEXTURE_2D);gl.viewport(0,0,W,H);
   sceneSize(W,H);gl.bindFramebuffer(gl.FRAMEBUFFER,samples>1?multisampleFB:sceneFB);gl.viewport(0,0,W,H);
   scene([x,y,z],F,R,U,lens,0,W,H);
+  }else{gl.bindFramebuffer(gl.FRAMEBUFFER,samples>1?multisampleFB:sceneFB);gl.viewport(0,0,W,H)}
+  projectScreens([x,y,z],F,R,U,lens);
   if(samples>1){gl.bindFramebuffer(gl.READ_FRAMEBUFFER,multisampleFB);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,sceneFB);gl.blitFramebuffer(0,0,W,H,0,0,W,H,gl.COLOR_BUFFER_BIT,gl.NEAREST)}
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.disable(gl.DEPTH_TEST);gl.useProgram(optics);gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,sceneColor);gl.uniform1i(opticalImage,4);gl.uniform2f(opticalTexel,1/W,1/H);gl.uniform1f(opticalFocus,Math.min(11.5,Math.max(5.5,-y)));gl.bindVertexArray(opticsVAO);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);status.hidden=true;
  }
  raf=requestAnimationFrame(draw);
- window.addEventListener('pagehide',()=>{disposed=true;cancelAnimationFrame(raf);for(const m of draws){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.v);gl.deleteBuffer(m.i)}for(const t of [probe,mirror,shadow,dummy,sceneColor])gl.deleteTexture(t);gl.deleteProgram(shader);gl.deleteFramebuffer(mirrorFB);gl.deleteRenderbuffer(mirrorDepth);gl.deleteProgram(optics);gl.deleteVertexArray(opticsVAO);for(const f of [sceneFB,multisampleFB])gl.deleteFramebuffer(f);for(const b of [sceneDepth,multisampleColor,multisampleDepth])gl.deleteRenderbuffer(b)},{once:true});
+ window.addEventListener('pagehide',()=>{disposed=true;cancelAnimationFrame(raf);for(const m of draws){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.v);gl.deleteBuffer(m.i)}for(const t of [probe,mirror,shadow,dummy,sceneColor])gl.deleteTexture(t);gl.deleteProgram(shader);for(const d of screens)gl.deleteTexture(d.texture);gl.deleteProgram(timelineProgram);gl.deleteVertexArray(timelineVAO);gl.deleteFramebuffer(mirrorFB);gl.deleteRenderbuffer(mirrorDepth);gl.deleteProgram(optics);gl.deleteVertexArray(opticsVAO);for(const f of [sceneFB,multisampleFB])gl.deleteFramebuffer(f);for(const b of [sceneDepth,multisampleColor,multisampleDepth])gl.deleteRenderbuffer(b)},{once:true});
 }
