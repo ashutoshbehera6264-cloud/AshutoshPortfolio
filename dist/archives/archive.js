@@ -1,8 +1,9 @@
 import {LAST,cues} from './activation.js?v=2';
 import {createGuideUI} from './assistant.js?v=3';
 import {loadGuide,home} from './guide.js?v=4';
-const $=id=>document.getElementById(id),canvas=$('room'),status=$('loading');
-const gl=canvas.getContext('webgl2',{alpha:false,antialias:true});
+const $=id=>document.getElementById(id),status=$('loading');
+let canvas=$('room'),gl=null;
+try{gl=canvas.getContext('webgl2',{alpha:false,antialias:true})}catch(error){console.warn('WebGL unavailable',error)}
 const views=[
  [[0,-12.25,3.65],[0,4,3.20],25],
  [[0,-5.7,2.7],[0,-.15,1.85],40],
@@ -26,7 +27,6 @@ document.querySelector('a.back').addEventListener('click',goBack);
 function travel(where){guideUI?.stop();if(embedded)post('archive:'+where);else location.href='../?view=workshop&section='+where+'&guide=1'}
 function openBest(){travel('best')}
 function unlockAudio(){try{audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch{}guideUI?.unlock()}
-canvas.addEventListener('pointerdown',unlockAudio,{passive:true});
 function clickRelay(){if(!audio||audio.state!=='running')return;try{const t=audio.currentTime,o=audio.createOscillator(),g=audio.createGain();o.type='square';o.frequency.setValueAtTime(95,t);o.frequency.exponentialRampToValueAtTime(46,t+.055);g.gain.setValueAtTime(.022,t);g.gain.exponentialRampToValueAtTime(.0001,t+.065);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.07)}catch{}}
 function activate(){
  if(activated||!ready)return;activated=true;const cue=$('activationStatus');
@@ -66,6 +66,8 @@ function move(forward){
   else if(clear(target[0],target[1]+dy))target[1]+=dy;
  }
 }
+function bindCanvas(){
+canvas.addEventListener('pointerdown',unlockAudio,{passive:true});
 canvas.addEventListener('wheel',e=>{
  if(e.ctrlKey||e.metaKey)return;
  e.preventDefault();
@@ -96,6 +98,8 @@ function hitStation(e){
 }
 function endDrag(e){if(drag?.id!==e.pointerId)return;const tap=drag.travel<8&&e.type==='pointerup';drag=null;if(tap)hitStation(e)}
 canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',endDrag);canvas.addEventListener('lostpointercapture',endDrag);
+}
+bindCanvas();
 window.addEventListener('keydown',e=>{
  if(e.target.closest('button,select,a,dialog,input,textarea')||e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.key==='ArrowUp'||e.key==='ArrowDown'||e.key.toLowerCase()==='w'||e.key.toLowerCase()==='s'){
@@ -115,13 +119,32 @@ async function run(){
    if(current.every((v,i)=>Math.abs(v-target[i])<.002))current=target.slice();
    return {current,moving:current.some((v,i)=>Math.abs(v-target[i])>.002)}
  };
- if(!gl){
+ let fallbackStarted=false,stopCinema;
+ async function fallback(error){
+  if(fallbackStarted)return;fallbackStarted=true;
+  if(error)console.warn('Switching to compatibility renderer',error);
+  stopCinema?.();
+  if(gl){
+   // Once a canvas owns a WebGL context, it cannot acquire a 2D context.
+   // Replace the element and rebind all camera controls.
+   const old=canvas;canvas=old.cloneNode(false);old.replaceWith(canvas);drag=null;bindCanvas();
+   try{gl.getExtension('WEBGL_lose_context')?.loseContext()}catch{}
+   gl=null;
+  }
+  status.hidden=false;status.textContent='Preparing the archive…';
   const {software}=await import('./software.js?v=9');
   software(canvas,meta,buf,getCamera,reduced,status,session);
- }else{
- const {cinema}=await import('./cinema.js?v=9');
- cinema(gl,canvas,meta,buf,getCamera,status,session);
+ }
+ function rendererFailed(error){fallback(error).catch(showFailure)}
+ if(!gl)await fallback();
+ else{
+  try{
+   const {cinema}=await import('./cinema.js?v=10');
+   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();rendererFailed(new Error('Graphics context lost'))},{once:true});
+   stopCinema=cinema(gl,canvas,meta,buf,getCamera,status,session,rendererFailed);
+  }catch(error){await fallback(error)}
  }
  const wait=()=>{if(status.hidden){ready=true;if(embedded)post('archive:ready');else activate()}else requestAnimationFrame(wait)};requestAnimationFrame(wait);
 }
-run().catch(e=>{status.textContent=e.message;console.error(e)});
+function showFailure(error){status.hidden=false;status.textContent='The archive could not load. Return to the Workshop and try again.';console.error(error)}
+run().catch(showFailure);

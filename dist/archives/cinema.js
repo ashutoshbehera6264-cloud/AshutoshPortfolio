@@ -95,8 +95,8 @@ void main(){
  if(abs(det)>.00000001){vec3 gradient=(dFdx(height)*rx+dFdy(height)*ry)/det;N=normalize(N-gradient*strength);}
  float occ=clamp(ao*1.85+.06,.09,1.);
  // Warm reflected diffuse field. The original per-vertex visibility also supplies small-scale occlusion.
- float active=clamp(powerStage/20.,0.,1.);
- vec3 color=c*(1.-m)*vec3(.14,.10,.065)*(.16+.84*occ)*active;
+ float ambientPower=clamp(powerStage/20.,0.,1.);
+ vec3 color=c*(1.-m)*vec3(.14,.10,.065)*(.16+.84*occ)*ambientPower;
  // Four closest ceiling fittings, finite source BRDF, distance attenuation and cached depth visibility.
  vec2 grid=clamp((p.xy-vec2(-9.,-8.))/vec2(4.5,6.),vec2(0.),vec2(3.999,2.999));
  ivec2 cell=ivec2(floor(grid));
@@ -117,16 +117,16 @@ void main(){
    vec3 D=reflect(-V,N);float nv=max(.0,dot(N,V));vec3 F=fschlick(nv,mix(vec3(.04),c,m));
    vec3 reflected=pow(textureLod(roomProbe,probeDirection(p,D),r*6.).rgb,vec3(2.2));
    // Irradiance probe is stored in display-referred colour for compact GPU compatibility.
-   reflected=reflected*.65*active;
+   reflected=reflected*.65*ambientPower;
    color+=reflected*F*(.45+.55*occ);
    vec3 bounce=pow(textureLod(roomProbe,probeDirection(p,N),7.2).rgb,vec3(2.2));
-   color+=c*(1.-m)*bounce*.19*occ*active;
+   color+=c*(1.-m)*bounce*.19*occ*ambientPower;
    if(tile && N.z>.65 && pass==0){
       vec2 uv=gl_FragCoord.xy/screenSize;vec3 mir=pow(textureLod(floorMirror,uv,r*5.3).rgb,vec3(2.2));
       color=mix(color,mir*.74,clamp(F.x*.48+.015,0.,.24));
    }
  }
- if(emission>0.)color=c*(emission*.65+.08)*lightStage(p)+c*.009*active;
+ if(emission>0.)color=c*(emission*.65+.08)*lightStage(p)+c*.009*ambientPower;
  if(pass==0&&powerStage>0.){
    // Depth-terminated atmospheric scattering. Integrate warm pools beneath
    // actual ceiling fixtures only, so columns and walls occlude the rays.
@@ -200,9 +200,9 @@ function program(gl,v,f){
 }
 const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0), cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>a.map(x=>x/Math.max(.00001,Math.hypot(...a)));
 const material=m=>m.name.startsWith('Tile')?2:m.name==='Bakelite'?3:m.name==='CRT glass'?6:0;
-export function cinema(gl,canvas,meta,buf,getCamera,status,session){
- const draws=meta.meshes.map(m=>{let vao=gl.createVertexArray(),v=gl.createBuffer(),i=gl.createBuffer();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(buf,m.vo,m.vc*10),gl.STATIC_DRAW);for(let [idx,dim,type,norm,off]of [[0,3,gl.SHORT,false,0],[1,3,gl.BYTE,true,6],[2,1,gl.UNSIGNED_BYTE,true,9]]){gl.enableVertexAttribArray(idx);gl.vertexAttribPointer(idx,dim,type,norm,10,off)}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint8Array(buf,m.io,m.ic*4),gl.STATIC_DRAW);return {...m,vao,v,i,material:material(m)}});
+export function cinema(gl,canvas,meta,buf,getCamera,status,session,onFailure){
  const shader=program(gl,vertex,fragment),depthShader=program(gl,shadowVert,shadowFrag);
+ const draws=meta.meshes.map(m=>{let vao=gl.createVertexArray(),v=gl.createBuffer(),i=gl.createBuffer();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(buf,m.vo,m.vc*10),gl.STATIC_DRAW);for(let [idx,dim,type,norm,off]of [[0,3,gl.SHORT,false,0],[1,3,gl.BYTE,true,6],[2,1,gl.UNSIGNED_BYTE,true,9]]){gl.enableVertexAttribArray(idx);gl.vertexAttribPointer(idx,dim,type,norm,10,off)}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint8Array(buf,m.io,m.ic*4),gl.STATIC_DRAW);return {...m,vao,v,i,material:material(m)}});
  const u=Object.fromEntries(['eye','F','R','U','lens','base','rough','metal','emission','kind','pass','material','shadows','roomProbe','floorMirror','screenSize','powerStage'].map(n=>[n,gl.getUniformLocation(shader,n)]));
  const check=()=>{if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Cinema render target unavailable')};
  const drawMeshes=()=>{for(const m of draws){gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,m.ic,gl.UNSIGNED_INT,0)}};
@@ -299,6 +299,10 @@ export function cinema(gl,canvas,meta,buf,getCamera,status,session){
  }
  let last=0,prior='',raf=0,quality=1,slow=0,disposed=false;
  function draw(now){
+  if(disposed)return;
+  try{render(now)}catch(error){disposed=true;cancelAnimationFrame(raf);onFailure?.(error);}
+ }
+ function render(now){
   if(disposed)return;raf=requestAnimationFrame(draw);
   const dt=last?Math.min(.12,(now-last)/1000):.016;last=now;if(document.hidden)return;
   const {current,moving}=getCamera(dt);
@@ -328,4 +332,5 @@ export function cinema(gl,canvas,meta,buf,getCamera,status,session){
  }
  raf=requestAnimationFrame(draw);
  window.addEventListener('pagehide',()=>{disposed=true;cancelAnimationFrame(raf);for(const m of draws){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.v);gl.deleteBuffer(m.i)}for(const t of [probe,mirror,shadow,dummy,sceneColor,liveColor])gl.deleteTexture(t);gl.deleteProgram(shader);for(const d of screens)gl.deleteTexture(d.texture);gl.deleteProgram(timelineProgram);gl.deleteVertexArray(timelineVAO);gl.deleteProgram(guideProgram);gl.deleteBuffer(guideBuffer);gl.deleteVertexArray(guideVAO);gl.deleteFramebuffer(mirrorFB);gl.deleteRenderbuffer(mirrorDepth);gl.deleteProgram(optics);gl.deleteVertexArray(opticsVAO);for(const f of [sceneFB,multisampleFB,liveFB])gl.deleteFramebuffer(f);for(const b of [sceneDepth,multisampleColor,multisampleDepth,liveDepth])gl.deleteRenderbuffer(b)},{once:true});
+ return ()=>{disposed=true;cancelAnimationFrame(raf)};
 }
