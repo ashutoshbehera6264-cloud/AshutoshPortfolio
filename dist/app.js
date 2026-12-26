@@ -104,7 +104,7 @@ function resize(){
  $('work').style.top=stepHeight*(direct?1:2)+'px';
 }
 new ResizeObserver(resize).observe(hero);resize();
-if(direct){journey=selected=1;window.scrollTo({top:0,behavior:'instant'})}
+if(direct){document.body.classList.add('portfolio-guide-ready');journey=selected=1;window.scrollTo({top:0,behavior:'instant'})}
 // Explicit selections bypass both smooth scrolling and the camera's scroll easing.
 function openWork(stop=2){
  if(opening)return;
@@ -296,10 +296,12 @@ const timeDoor=createTimeDoor({
  prepare(){if(opening)return;clearTimeout(snapTimer);roomOnly=true;journey=selected=1;entered=true;window.scrollTo({top:tour.offsetTop+(direct?0:stepHeight),behavior:'instant'});renderWorkshop(1)},
  freeze(){archiveOpen=true;document.querySelector('main').inert=true;header.inert=true;document.querySelector('footer').inert=true},
  unfreeze(){archiveOpen=false;document.querySelector('main').inert=false;header.inert=false;document.querySelector('footer').inert=false;journey=selected=1;renderWorkshop(1)},
- best(){openWork();goldCard.click()}
+ best(){openWork();goldCard.click()},work(){openWork()},guide(){window.showPortfolioGuide?.()}
 });
 document.querySelectorAll('a[href="#about"]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();if(!opening)timeDoor.enter()}));
-if(direct&&new URLSearchParams(location.search).get('section')==='best')requestAnimationFrame(()=>{openWork();goldCard.click()});
+if(direct){const section=new URLSearchParams(location.search).get('section');if(section==='best')requestAnimationFrame(()=>{openWork();goldCard.click()});else if(section==='work')requestAnimationFrame(()=>openWork())}
+window.portfolioGuideGo=place=>{if(opening||!entered)return;if(best.open)best.close();if(dialog.open)dialog.close();if(place==='about')timeDoor.enter();else if(place==='best'){openWork();goldCard.click();window.showPortfolioGuide?.()}else if(place==='work'){openWork();window.showPortfolioGuide?.()}else{clearTimeout(snapTimer);roomOnly=true;journey=selected=1;window.scrollTo({top:tour.offsetTop+(direct?0:stepHeight),behavior:'instant'});renderWorkshop(1);window.showPortfolioGuide?.()}};
+
 // Only a deliberate tap on the backdrop dismisses a category.
 let backdropStart=null;
 function isBackdrop(e){
@@ -344,7 +346,7 @@ function tick(now){
  else if(direct){$("portalScene").style.display="none";$("portalScene").inert=true}
  if(opening){exhibition(w,h,0,0,0,true);return}
  if(!paused){time+=dt*.001;px=lerp(px,mx,1-Math.exp(-dt/150));py=lerp(py,my,1-Math.exp(-dt/150))}
- header.style.opacity=ease((journey-.72)/.28);header.inert=journey<.9;
+ document.body.classList.toggle('portfolio-guide-ready',entered&&journey>=.90&&!opening);header.style.opacity=ease((journey-.72)/.28);header.inert=journey<.9;
  bar.style.opacity=ease((journey-.8)/.2);bar.inert=journey<.9;
  for(const [i,dot] of dots.entries())dot.setAttribute('aria-current',selected===i+1?'step':'false');
  $('travelText').textContent=selected<2?'Scroll to explore':selected===2?'Choose a category':selected===6?'Scroll to browse all':'Scroll for next category';

@@ -10,3 +10,16 @@
 .terminal-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.terminal-head h2{font:24px ArchiveDisplay,Impact,sans-serif;letter-spacing:.1em;margin:0}.terminal-head button{padding:3px 9px;font-size:20px}.archive-terminal p{line-height:1.6;margin:12px 0}.terminal-rule{border-top:1px solid #99724560;margin:12px 0}
 #questions,#branches{display:grid;grid-template-columns:1fr 1fr;gap:7px}#questions button,#branches button{font-size:12px;text-align:left;padding:8px}#terminalOutput{min-height:44px;color:#ffe8bf}#questionForm{display:flex;margin-top:13px;gap:6px}#questionForm input{min-width:0;flex:1;background:#110c06;border:1px solid #a28047;color:#ffdf9e;font:inherit;padding:8px}#questionForm input::placeholder{color:#a99678}.terminal-controls{display:flex;gap:6px;margin-top:10px}.terminal-controls button{font-size:11px;padding:5px 8px}#bestTerminal{margin-top:12px}
 @media(max-width:700px){.archive-actions{gap:4px}#activationStatus{top:106px;font-size:11px}.subtitles{bottom:115px;font-size:11px}.archive-terminal{top:auto;right:4vw;left:4vw;width:92vw;bottom:100px;max-height:48vh;padding:12px}.terminal-head h2{font-size:19px}}
+
+/* Minimal navigation, no persistent top title or lighting-study controls. */
+header{background:none;padding:17px 20px}
+header .back{background:#18120ec9;border-color:#8e7959;font-size:12px}
+.bottom{padding:15px 20px;gap:10px}
+.bottom .hint{font-size:11px;opacity:.85}
+.bottom select{max-width:148px;padding:7px 9px;background:#18120edb;border-color:#8e7959;font-size:12px}
+.bottom button{padding:7px 10px;font-size:12px}
+#reset{font-size:19px;line-height:1;min-width:34px}
+.archive-terminal{top:20px;bottom:65px}
+.guide-travel{display:flex;gap:7px;margin-top:8px}
+.guide-travel button{font-size:11px;padding:6px 8px}
+@media(max-width:700px){header{justify-content:flex-start;padding:10px}.bottom{padding:9px;gap:6px;justify-content:space-between}.bottom .hint{font-size:10px}.bottom select{max-width:116px}.archive-terminal{top:auto;bottom:90px;max-height:52vh}.subtitles{bottom:91px}}

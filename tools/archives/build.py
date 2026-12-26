@@ -159,7 +159,7 @@ for z in [5.78,7.12]: B((0,10.03,z),(.98,.21,.13),brass,.045)
 for s in [-1,1]:
  beam((s*.39,9.99,7.05),(0,9.99,6.45),.095,.11,brass,.035)
  beam((0,9.99,6.45),(s*.39,9.99,5.85),.095,.11,brass,.035)
-label((0,10.12,4.94),'T E M P O R A L   A R C H I V E S',.45,cream,sp=1.0)
+# Wall identity lettering removed; retain the central emblem.
 lamp((0,7.9,7.55),(0,10.6,5.7),(1,.68,.36),380,3)
 # desk
 group('Central control console')
@@ -187,7 +187,7 @@ def crt(x,y,z,w=1.25,h=.93):
  B((x,y,z),(w,.59,h),olive,.13)
  B((x,y-.31,z),(w*.87,.10,h*.79),bronze,.09)
  B((x,y-.38,z),(w*.77,.13,h*.67),glass,.09)
- for k in range(4):
+ for k in range(0 if abs(y+.05)<.01 else 4):
   cable([(x-w*.32,y-.452,z-.16+k*.09),(x-w*.08,y-.46,z-.14+k*.05),(x+w*.13,y-.46,z-.16+k*.095),(x+w*.30,y-.45,z-.08+k*.061)],amber,.009)
  for k in range(3):cy((x+w*.25-k*.10,y-.39,z-h*.41),.019,.027,amber,'y',16)
 def keys(x,y,z,cols=10):
@@ -249,12 +249,12 @@ def console(x,y,title):
  B((x,y-.40,2.9),(3.05,.20,.42),bronze,.035)
  B((x,y-.52,2.9),(2.93,.04,.31),lampmat,.015)
  label((x,y-.55,2.9),title,.17,black)
-archives(-6.40,6.7,'PERSONNEL ARCHIVES')
-console(-6.4,2.2,'CAPABILITIES')
-console(6.4,2.2,'EQUIPMENT INVENTORY')
-console(6.4,6.7,'COMMUNICATION')
+archives(-6.40,6.7,'PROFILE & BIO')
+console(-6.4,.35,'CREATIVE SKILLS')
+console(6.4,.35,'DESIGN & EDITING TOOLS')
+console(6.4,6.7,'CONTACT & COLLABORATION')
 for x in [-6.4,6.4]:
- for y in [2.2,6.7]:
+ for y in [.35,6.7]:
   lamp((x,y-2.0,5.6),(x,y,1.5),(1,.70,.44),160,2)
 # tape reels and chairs on rear wall
 for x in [-4.15,4.15]:
@@ -285,6 +285,9 @@ for x,labeltext,number in [(-9.9,'PERSONNEL','01'),(9.9,'COMMUNICATION','05')]:
 S.camera=camera('Entrance',(0,-11.6,3.65),(0,4.0,3.20),28)
 S.render.resolution_x=1440;S.render.resolution_y=810
 # Save editable scene and produce ray-traced reference render.
-bpy.ops.wm.save_as_mainfile(filepath=out+'/temporal-archives.blend')
-S.render.filepath=out+'/lighting.png'
-bpy.ops.render.render(write_still=True)
+if '--web-export' in sys.argv:
+ exec(compile(open(str(Path(__file__).with_name('export.py'))).read(),str(Path(__file__).with_name('export.py')),'exec'),{'__file__':str(Path(__file__).with_name('export.py'))})
+else:
+ bpy.ops.wm.save_as_mainfile(filepath=out+'/temporal-archives.blend')
+ S.render.filepath=out+'/lighting.png'
+ bpy.ops.render.render(write_still=True)

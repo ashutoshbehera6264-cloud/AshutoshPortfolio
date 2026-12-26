@@ -32,12 +32,12 @@ def vis(p,n):
  for l in lights:
   d=l-start;dist=d.length
   hit=bvh.ray_cast(start,d.normalized(),max(.001,dist-.05))[0]
-  v.append((1 if hit is None else .14)*max(0,n.dot(d.normalized())))
+  v.append((1 if hit is None else .045)*max(0,n.dot(d.normalized())))
  ao=0
- for d in [n,(n+Vector((.57,.33,.71))).normalized(),(n+Vector((-.45,-.6,.5))).normalized()]:
+ for d in [n,(n+Vector((.57,.33,.71))).normalized(),(n+Vector((-.45,-.6,.5))).normalized(),(n+Vector((.7,-.6,.3))).normalized(),(n+Vector((-.6,.7,.3))).normalized()]:
   if d.dot(n)<.1:continue
   ao+=1 if bvh.ray_cast(start,d,.72)[0] is None else 0
- val=round(255*min(1,.12+.25*ao/3+.34*v[0]+.19*v[1]+.1*v[2]))
+ val=round(255*min(1,.045+.31*ao/5+.47*v[0]+.12*v[1]+.055*v[2]))
  cache[key]=val
  return val
 groups=defaultdict(list)

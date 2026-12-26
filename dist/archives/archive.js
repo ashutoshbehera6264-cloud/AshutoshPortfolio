@@ -1,29 +1,30 @@
-import {LAST,cues} from './activation.js?v=1';
-import {createGuideUI} from './assistant.js?v=2';
-import {loadGuide,home} from './guide.js?v=2';
+import {LAST,cues} from './activation.js?v=2';
+import {createGuideUI} from './assistant.js?v=3';
+import {loadGuide,home} from './guide.js?v=3';
 const $=id=>document.getElementById(id),canvas=$('room'),status=$('loading');
 const gl=canvas.getContext('webgl2',{alpha:false,antialias:true});
 const views=[
- [[0,-11.6,3.65],[0,4,3.20],28],
+ [[0,-12.25,3.65],[0,4,3.20],25],
  [[0,-5.7,2.7],[0,-.15,1.85],40],
  [[-5.0,.2,2.5],[-6.4,6.7,1.65],47],
  [[0,3.25,3.1],[0,10.3,4.1],45],
- [[-4,-2.9,2.4],[-6.4,2.2,1.85],46],
- [[4,-2.9,2.4],[6.4,2.2,1.85],46],
+ [[-5,-4.15,2.4],[-6.4,.35,1.85],46],
+ [[4,-4.15,2.4],[6.4,.35,1.85],46],
  [[5.0,.2,2.5],[6.4,6.7,1.85],46],
- [[5.25,-6.7,2.15],[5.25,-.4,1.55],42]
+ [[5.15,-8.15,2.15],[5.15,-3.4,1.55],38]
 ];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const pose=([p,q,lens])=>{const [x,y,z]=q.map((v,i)=>v-p[i]);return [...p,Math.atan2(x,y),Math.atan2(z,Math.hypot(x,y)),lens]};
 let current=pose(views[0]),target=current.slice(),drag=null;
 const embedded=window.parent!==window&&new URLSearchParams(location.search).get('entry')==='door';
-const session={power:embedded?1:0,guide:false,station:0,mode:'idle',speaking:false,reduced:reduced.matches,materialized:0,dirty:true};
+const session={power:0,guide:false,station:0,mode:'idle',speaking:false,reduced:reduced.matches,materialized:0,dirty:true};
 let ready=false,activated=false,guideUI,audio,relayTimer;
 const post=type=>window.parent.postMessage({type},location.origin);
 function goBack(e){if(embedded){e.preventDefault();guideUI?.stop();post('archive:return')}}
 document.querySelector('a.back').addEventListener('click',goBack);
-function openBest(){guideUI?.stop();if(embedded)post('archive:best');else location.href='../?view=workshop&section=best'}
+function travel(where){guideUI?.stop();if(embedded)post('archive:'+where);else location.href='../?view=workshop&section='+where+'&guide=1'}
+function openBest(){travel('best')}
 function unlockAudio(){try{audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch{}guideUI?.unlock()}
 canvas.addEventListener('pointerdown',unlockAudio,{passive:true});
 function clickRelay(){if(!audio||audio.state!=='running')return;try{const t=audio.currentTime,o=audio.createOscillator(),g=audio.createGain();o.type='square';o.frequency.setValueAtTime(95,t);o.frequency.exponentialRampToValueAtTime(46,t+.055);g.gain.setValueAtTime(.022,t);g.gain.exponentialRampToValueAtTime(.0001,t+.065);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.07)}catch{}}
@@ -31,22 +32,24 @@ function activate(){
  if(activated||!ready)return;activated=true;const cue=$('activationStatus');
  const finish=()=>{session.power=LAST;session.dirty=true;cue.hidden=true;$('askGuide').hidden=false;guideUI?.greet()};
  if(reduced.matches){finish();return}
- session.power=0;cue.hidden=false;cue.textContent=cues[0];
- let i=0;relayTimer=setInterval(()=>{i++;session.power=i;session.dirty=true;cue.textContent=cues[i];clickRelay();if(i>=LAST){clearInterval(relayTimer);setTimeout(finish,450)}},400);
+ session.power=0;cue.hidden=true;
+ // A real pause in complete darkness, then staggered relay starts; ceiling
+ // fittings are individually switched before the desk and displays.
+ let i=0;const advance=()=>{i++;session.power=i;session.dirty=true;clickRelay();if(i>=LAST){setTimeout(finish,350);return}relayTimer=setTimeout(advance,i<20?220+(i%4)*55:330+(i%3)*55)};relayTimer=setTimeout(advance,700);
 }
 window.addEventListener('message',e=>{if(!embedded||e.origin!==location.origin||e.source!==parent)return;if(e.data?.type==='archive:activate'){guideUI?.unlock();activate()}else if(e.data?.type==='archive:check'&&ready)post('archive:ready')});
-window.addEventListener('pagehide',()=>{clearInterval(relayTimer);guideUI?.stop()});
+window.addEventListener('pagehide',()=>{clearTimeout(relayTimer);guideUI?.stop()});
 
 function select(i){target=pose(views[i]);$('view').value=String(i);$('inspect').hidden=i===0}
 $('view').onchange=e=>select(+e.target.value);$('reset').onclick=()=>{select(0);guideUI?.stop();$('terminal').hidden=true;$('subtitle').hidden=true;session.station=0;session.materialized=performance.now();session.dirty=true};
 $('inspect').onclick=()=>{if(session.power>=LAST){unlockAudio();(+$('view').value===7?$('askGuide').click():guideUI?.showStation(+$('view').value,{talk:true}))}};
-$('render').onclick=()=>$('photo').showModal();$('close').onclick=()=>$('photo').close();
+
 
 // Room coordinates match the original set. Reserve clearance around the console,
 // department furniture, rear cabinets, chairs and architectural pillars.
-const obstacles=[[-3.95,3.95,-2.95,1.55],[3.96,6.54,-1.69,.89]];
+const obstacles=[[-3.95,3.95,-2.95,1.55],[3.86,6.44,-4.69,-2.11]];
 for(const x of [-6.4,6.4]){
- for(const y of [2.2,6.7])obstacles.push([x-1.88,x+1.88,y-1.15,y+.85]);
+ for(const y of [.35,6.7])obstacles.push([x-1.88,x+1.88,y-1.15,y+.85]);
 }
 for(const x of [-4.15,4.15])obstacles.push([x-1.28,x+1.28,8.95,10.65]);
 for(const x of [-4.1,4.1])obstacles.push([x-.80,x+.80,4.25,6.05]);
@@ -64,7 +67,7 @@ function move(forward){
  }
 }
 canvas.addEventListener('wheel',e=>{
- if(e.ctrlKey||e.metaKey||$('photo').open)return;
+ if(e.ctrlKey||e.metaKey)return;
  e.preventDefault();
  const pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);
  move(clamp(pixels*.009,-1.45,1.45));
@@ -86,7 +89,7 @@ function hitStation(e){
  const r=canvas.getBoundingClientRect(),[ex,ey,ez,a,b,l]=current,ratio=r.width/r.height,f=(36/l)*.5,horizontal=Math.max(f,f/Math.max(.75,ratio)),vertical=Math.max(horizontal/ratio,.36);
  const u=(2*(e.clientX-r.left)/r.width-1)*vertical*ratio,v=(1-2*(e.clientY-r.top)/r.height)*vertical;
  const sa=Math.sin(a),ca=Math.cos(a),sb=Math.sin(b),cb=Math.cos(b),ray=[sa*(cb-v*sb)+ca*u,ca*(cb-v*sb)-sa*u,sb+cb*v];
- const stations=[[7,home[0],home[1]-.5,1.3,0,3.0],[1,0,-2.45,3.7,0,2.65],[1,0,-1.55,.75,1.6,3.3],[2,-6.4,6.04,1.55,0,3.1],[3,0,10.10,4.35,2.65,4.1],[4,-6.4,1.42,1.55,0,3.1],[5,6.4,1.42,1.55,0,3.1],[6,6.4,5.92,1.55,0,3.1]];
+ const stations=[[7,home[0],home[1]-.5,1.3,0,3.0],[1,0,-2.45,3.7,0,2.65],[1,0,-1.55,.75,1.6,3.3],[2,-6.4,6.04,1.55,0,3.1],[3,0,10.10,4.35,2.65,4.1],[4,-6.4,-.43,1.55,0,3.1],[5,6.4,-.43,1.55,0,3.1],[6,6.4,5.92,1.55,0,3.1]];
  let hit=0,near=Infinity;
  for(const [i,x,y,r,z0,z1] of stations){const t=(y-ey)/ray[1],wx=ex+t*ray[0],wz=ez+t*ray[2];if(t>0&&t<near&&Math.abs(wx-x)<r&&wz>=z0&&wz<=z1){near=t;hit=i}}
  if(hit){unlockAudio();if(hit===7){$('askGuide').click()}else guideUI?.showStation(hit,{talk:true})}
@@ -94,7 +97,7 @@ function hitStation(e){
 function endDrag(e){if(drag?.id!==e.pointerId)return;const tap=drag.travel<8&&e.type==='pointerup';drag=null;if(tap)hitStation(e)}
 canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',endDrag);canvas.addEventListener('lostpointercapture',endDrag);
 window.addEventListener('keydown',e=>{
- if(e.target.closest('button,select,a,dialog,input,textarea')||$('photo').open||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.target.closest('button,select,a,dialog,input,textarea')||e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.key==='ArrowUp'||e.key==='ArrowDown'||e.key.toLowerCase()==='w'||e.key.toLowerCase()==='s'){
   e.preventDefault();move((e.key==='ArrowUp'||e.key.toLowerCase()==='w')?.65:-.65);
  }else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
@@ -103,7 +106,7 @@ window.addEventListener('keydown',e=>{
 });
 async function run(){
  await loadGuide();
- const records=await fetch('records.json').then(r=>r.json());guideUI=createGuideUI(session,{navigate:select,openBest,reset:()=>select(0),records});
+ const records=await fetch('records.json').then(r=>r.json());guideUI=createGuideUI(session,{navigate:select,openBest,travel,reset:()=>select(0),records});
  const meta=await fetch('room.json').then(r=>{if(!r.ok)throw Error('Missing room');return r.json()});
  const parts=await Promise.all(meta.parts.map(p=>fetch(p).then(r=>{if(!r.ok)throw Error('Room asset unavailable');return r.arrayBuffer()})));
  const buf=await new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();if(buf.byteLength!==meta.bytes)throw Error('Room asset incomplete');
@@ -113,10 +116,10 @@ async function run(){
    return {current,moving:current.some((v,i)=>Math.abs(v-target[i])>.002)}
  };
  if(!gl){
-  const {software}=await import('./software.js?v=7');
+  const {software}=await import('./software.js?v=8');
   software(canvas,meta,buf,getCamera,reduced,status,session);
  }else{
- const {cinema}=await import('./cinema.js?v=7');
+ const {cinema}=await import('./cinema.js?v=8');
  cinema(gl,canvas,meta,buf,getCamera,status,session);
  }
  const wait=()=>{if(status.hidden){ready=true;if(embedded)post('archive:ready');else activate()}else requestAnimationFrame(wait)};requestAnimationFrame(wait);

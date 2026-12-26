@@ -1,24 +1,25 @@
+import {LAST} from './activation.js?v=2';
 // Real-time skinning of the creator-supplied Miss Minutes rig. Pose matrices
 // sampled from its original animation are interpolated, then applied to the
 // weighted rest mesh. No sprite, video or substitute model is used.
 let model=null,loading=null;
 export function loadGuide(){
  if(loading)return loading;
- loading=Promise.all([fetch('minutes/model.json').then(r=>{if(!r.ok)throw Error('Model metadata unavailable');return r.json()}),fetch('minutes/model.bin').then(async r=>{if(!r.ok)throw Error('Model data unavailable');return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()})]).then(([m,b])=>{
+ loading=Promise.all([fetch(new URL('minutes/model.json',import.meta.url)).then(r=>{if(!r.ok)throw Error('Model metadata unavailable');return r.json()}),fetch(new URL('minutes/model.bin',import.meta.url)).then(async r=>{if(!r.ok)throw Error('Model data unavailable');return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()})]).then(([m,b])=>{
   const read=(name,Type)=>new Type(b,...m.layout[name]);
   model={...m,p:read('positions',Float32Array),w:read('weights',Float32Array),j:read('joints',Uint8Array),i:read('triangles',Uint16Array),c:read('colors',Uint8Array),a:read('poses',Float32Array),v:new Float32Array(m.vertices*3)};
   return model;
  });return loading;
 }
-export const home=[5.25,-.40,.4];
-const stations={0:home,1:home,2:[-5,5.33,.22],3:[0,8.72,.22],4:[-5,1,.22],5:[5,1,.22],6:[5,5.33,.22],7:home};
+export const home=[5.15,-3.40,.4];
+const stations={0:home,1:home,2:[-5,5.33,.22],3:[0,8.72,.22],4:[-5,-1.25,.22],5:[5,-1.25,.22],6:[5,5.33,.22],7:home};
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const TAU=2*Math.PI;
 function platform(power){
  const points=[], [x,y]=home;
  const tri=(a,b,c,col)=>{for(const p of [a,b,c])points.push(p[0]+x,p[1]+y,p[2],...col)};
  const cyl=(r0,r1,z0,z1,col)=>{for(let i=0;i<48;i++){const a=i*TAU/48,b=(i+1)*TAU/48,p=[r0*Math.cos(a),r0*Math.sin(a),z0],q=[r0*Math.cos(b),r0*Math.sin(b),z0],r=[r1*Math.cos(b),r1*Math.sin(b),z1],s=[r1*Math.cos(a),r1*Math.sin(a),z1];const shade=.76+.24*Math.cos(a+.7)**2,c=col.map(v=>v*shade);tri(p,q,r,c);tri(p,r,s,c);tri([0,0,z1],s,r,col)}};
- const enabled=power>=13,amber=enabled?[.98,.66,.25]:[.19,.11,.045];
+ const enabled=power>=LAST,amber=enabled?[.98,.66,.25]:[.19,.11,.045];
  cyl(1.29,1.25,.03,.13,[.24,.19,.14]);cyl(1.22,1.20,.13,.25,[.13,.12,.09]);
  cyl(1.20,1.20,.22,.265,amber);cyl(1.16,1.11,.265,.36,[.34,.25,.14]);cyl(1.09,1.06,.36,.39,[.18,.15,.11]);
  // Concentric inset brass rings inside the floor-mounted projection plinth.
@@ -27,15 +28,15 @@ function platform(power){
 }
 let platformOn,platformOff,cache=null,key='';
 export function guideMesh(session,time,eye,low=false){
- const base=session.power>=13?(platformOn??=platform(13)):(platformOff??=platform(0));
- if(!model||session.power<13||!session.guide)return base;
- const loc=stations[session.station]||home, m=model;
+ const base=session.power===0||session.external?new Float32Array():session.power>=LAST?(platformOn??=platform(LAST)):(platformOff??=platform(0));
+ if(!model||session.power<LAST||!session.guide)return base;
+ const loc=session.external?[0,0,0]:stations[session.station]||home, m=model;
  // Hold the original rest pose occasionally, use its supplied 29-frame
  // animation for greeting/talking, and loop gently with mirrored time.
  const t=session.reduced?0:time,active=session.speaking||session.mode==='wave'||session.mode==='point';
  const phase=(t*(active?.95:.36))%2,frame=(phase<1?phase:2-phase)*(m.frames-1),f0=Math.floor(frame),f1=Math.min(m.frames-1,f0+1),mix=frame-f0;
  const yaw=clamp(Math.atan2(eye[0]-loc[0],loc[1]-eye[1]),-1.1,1.1);
- const k=[session.station,Math.round(frame*5),Math.round(yaw*80),Math.min(13,Math.round((performance.now()-session.materialized)/40)),session.mode].join('/');
+ const k=[session.external,session.station,Math.round(frame*5),Math.round(yaw*80),Math.min(13,Math.round((performance.now()-session.materialized)/40)),session.mode].join('/');
  // Skin at a controlled cadence; the result is reused if the clock sample is unchanged.
  if(k===key&&cache)return cache;key=k;
  const birth=session.reduced?1:clamp((performance.now()-session.materialized)/500,0,1);

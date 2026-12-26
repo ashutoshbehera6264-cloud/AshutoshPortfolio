@@ -21,3 +21,18 @@ body.temporal-active{overflow:hidden}
 
 /* Decorative door edges must never intercept the live archive controls. */
 .temporal-edge{pointer-events:none}
+/* Warm light opens as a travelling vertical energy plane, then the visitor
+   moves through it. Dark interior remains visible through the amber field. */
+.temporal-gate{width:min(29vw,380px);height:min(73vh,700px);transition:transform .62s cubic-bezier(.14,.73,.17,1),opacity .24s}
+.temporal-spill{background:radial-gradient(ellipse at 50% 59%,#ff8f3655 0%,#e56b1b27 29%,#8a340a10 55%,transparent 76%)}
+.temporal-aperture{background:#110704;box-shadow:0 0 65px #ff751a88}
+.temporal-edge{border:2px solid #ffbd66;box-shadow:0 0 4px #fff2c3,0 0 15px #ffc572,inset 0 0 12px #ffad4d,0 0 53px #ff722b99,0 0 105px #be4a0b66;animation:doorCharge 1.25s ease-in-out infinite}
+.temporal-edge:after{inset:5px;border-color:#ffe3a555;box-shadow:inset 0 0 14px #ff8a3f55}
+.temporal-ripple,.temporal-sparks{position:absolute;inset:0;pointer-events:none;opacity:0;overflow:hidden}
+.temporal-ripple{background:repeating-linear-gradient(0deg,transparent 0px,transparent 7px,#ffc67a14 8px,transparent 10px),linear-gradient(90deg,#ff974950,transparent 13%,transparent 87%,#ff974950);mix-blend-mode:screen;animation:doorRipple 1.2s linear infinite}
+.temporal-sparks{background:linear-gradient(90deg,#fff5b8b0 0,transparent 2%,transparent 98%,#fff6c4a0),linear-gradient(180deg,#fff3b555,transparent 3%,transparent 97%,#fff3b588);filter:blur(2px)}
+#timeDoor.forming .temporal-ripple{opacity:.45}#timeDoor.charged .temporal-sparks{opacity:.75}
+#timeDoor.travel .temporal-gate,#timeDoor.arrived .temporal-gate{transition:width 1.25s cubic-bezier(.37,.03,.17,1),height 1.25s cubic-bezier(.37,.03,.17,1),transform 1.25s}
+#timeDoor.arrived .temporal-ripple,#timeDoor.arrived .temporal-sparks{opacity:0;animation:none;transition:opacity .25s}
+@keyframes doorRipple{to{background-position:0 30px,0 0}}@keyframes doorCharge{50%{box-shadow:0 0 5px #fff3bf,0 0 22px #ffc572,inset 0 0 21px #ffad4d,0 0 63px #ff722b99,0 0 115px #be4a0b66}}
+@media(max-width:700px){.temporal-gate{width:47vw;height:61vh}}

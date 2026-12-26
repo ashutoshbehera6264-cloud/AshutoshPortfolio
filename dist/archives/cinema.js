@@ -1,7 +1,7 @@
 // Static set: bake shadow depth + reflection probes once; animate just the peripheral screens.
-import {makeTimelines} from "./timelines.js?v=1";
-import {glslPower} from "./activation.js?v=1";
-import {guideMesh} from "./guide.js?v=2";
+import {makeTimelines} from "./timelines.js?v=2";
+import {glslPower,LAST} from "./activation.js?v=2";
+import {guideMesh} from "./guide.js?v=3";
 const vertex=`#version 300 es
 precision highp float;
 layout(location=0)in vec3 position; layout(location=1)in vec3 normal;layout(location=2)in float baked;
@@ -36,7 +36,7 @@ float visibility(vec3 l,vec3 N,float idx){
  float slope=1.-max(0.,dot(N,normalize(-d)));
  float cmp=(1.008-.12/z)*.5+.5-(.00020+.00035*slope)/max(.5,z);
  // Increasing penumbra on surfaces further from the large ceiling fixture.
- float r=(1.2+min(4.,z*.48))/512.;
+ float r=(1.1+min(4.5,z*.65))/512.;
  float s=0.;
  s+=texture(shadows,vec4(uv+vec2(-.71,-.71)*r,idx,cmp));
  s+=texture(shadows,vec4(uv+vec2(.71,-.71)*r,idx,cmp));
@@ -93,41 +93,54 @@ void main(){
  vec3 dx=dFdx(p),dy=dFdy(p);
  vec3 rx=cross(dy,N),ry=cross(N,dx);float det=dot(dx,rx);
  if(abs(det)>.00000001){vec3 gradient=(dFdx(height)*rx+dFdy(height)*ry)/det;N=normalize(N-gradient*strength);}
- float occ=clamp(ao*2.1+.20,.22,1.);
+ float occ=clamp(ao*1.85+.06,.09,1.);
  // Warm reflected diffuse field. The original per-vertex visibility also supplies small-scale occlusion.
- vec3 color=c*(1.-m)*vec3(.57,.41,.26)*(.34+.66*occ);
+ float active=clamp(powerStage/20.,0.,1.);
+ vec3 color=c*(1.-m)*vec3(.14,.10,.065)*(.16+.84*occ)*active;
  // Four closest ceiling fittings, finite source BRDF, distance attenuation and cached depth visibility.
  vec2 grid=clamp((p.xy-vec2(-9.,-8.))/vec2(4.5,6.),vec2(0.),vec2(3.999,2.999));
  ivec2 cell=ivec2(floor(grid));
  for(int a=0;a<2;a++)for(int b=0;b<2;b++){
   ivec2 j=cell+ivec2(a,b);vec3 l=vec3(-9.+float(j.x)*4.5,-8.+float(j.y)*6.,7.54);
   vec3 delta=l-p;float dist2=dot(delta,delta);
-  float power=39./(dist2+2.5)*max(.12,normalize(delta).z);
+  float power=62./(dist2+2.5)*pow(max(.0,normalize(delta).z),3.)*lampOn(l.x,l.y);
   float shadow=visibility(l,normalize(n),float(j.x*4+j.y));
   vec2 weight=(1.-smoothstep(vec2(.48),vec2(1.),abs(grid-vec2(j))));power*=weight.x*weight.y*1.7;
   color+=lightBRDF(c,N,V,delta,min(.96,sqrt(r*r+.045)),m,vec3(1.,.78,.52)*power*shadow);
  }
  // Existing broad fill and practical station lighting, constrained by baked visibility.
  vec3 k=vec3(0.,-4.,4.8)-p;
- color+=lightBRDF(c,N,V,k,max(.40,r),m,vec3(1.,.77,.51)*16./(dot(k,k)+5.)*occ);
+ color+=lightBRDF(c,N,V,k,max(.40,r),m,vec3(1.,.77,.51)*5./(dot(k,k)+5.)*occ*step(21.,powerStage));
  vec3 feature=vec3(0.,7.9,7.55)-p;
- color+=lightBRDF(c,N,V,feature,max(.43,r),m,vec3(1.,.70,.41)*7./(dot(feature,feature)+4.)*occ);
+ color+=lightBRDF(c,N,V,feature,max(.43,r),m,vec3(1.,.70,.41)*5./(dot(feature,feature)+4.)*occ*step(21.,powerStage));
  if(pass!=2){
    vec3 D=reflect(-V,N);float nv=max(.0,dot(N,V));vec3 F=fschlick(nv,mix(vec3(.04),c,m));
    vec3 reflected=pow(textureLod(roomProbe,probeDirection(p,D),r*6.).rgb,vec3(2.2));
    // Irradiance probe is stored in display-referred colour for compact GPU compatibility.
-   reflected=reflected*1.25;
+   reflected=reflected*.65*active;
    color+=reflected*F*(.45+.55*occ);
    vec3 bounce=pow(textureLod(roomProbe,probeDirection(p,N),7.2).rgb,vec3(2.2));
-   color+=c*(1.-m)*bounce*.30*occ;
+   color+=c*(1.-m)*bounce*.19*occ*active;
    if(tile && N.z>.65 && pass==0){
       vec2 uv=gl_FragCoord.xy/screenSize;vec3 mir=pow(textureLod(floorMirror,uv,r*5.3).rgb,vec3(2.2));
-      color=mix(color,mir*1.05,clamp(F.x*.74+.025,0.,.47));
+      color=mix(color,mir*.74,clamp(F.x*.48+.015,0.,.24));
    }
  }
- if(emission>0.)color=c*(emission*(material==0?1.05:1.0)+.35);
- if(pass!=2){float distance=length(eye-p);float haze=1.-exp(-distance*.0024);color=mix(color,vec3(.18,.105,.044),haze);}
- color*=lightStage(p);
+ if(emission>0.)color=c*(emission*.65+.08)*lightStage(p)+c*.009*active;
+ if(pass==0&&powerStage>0.){
+   // Depth-terminated atmospheric scattering. Integrate warm pools beneath
+   // actual ceiling fixtures only, so columns and walls occlude the rays.
+   vec3 ray=p-eye;float lengthRay=length(ray),scatter=0.;
+   for(int k=0;k<7;k++){
+    vec3 q=eye+ray*((float(k)+.5)/7.);
+    vec2 g=round(clamp((q.xy-vec2(-9.,-8.))/vec2(4.5,6.),vec2(0.),vec2(4.,3.)));
+    vec2 lamp=vec2(-9.,-8.)+g*vec2(4.5,6.);float dz=7.54-q.z;
+    float cone=length(q.xy-lamp)/max(.24,.77+dz*.33);
+    if(dz>0.)scatter+=lampOn(lamp.x,lamp.y)*(1.-smoothstep(.18,1.,cone))*exp(-dz*.105);
+   }
+   color+=vec3(.09,.050,.018)*scatter*lengthRay/7.*.19;
+ }
+ if(powerStage<=0.)color=vec3(0.);
  vec3 graded=srgb(film(color));frag=vec4(graded,pass==0?clamp(length(eye-p)/40.,0.,1.):1.);
 }`;
 const timelineVert=`#version 300 es
@@ -193,7 +206,7 @@ export function cinema(gl,canvas,meta,buf,getCamera,status,session){
  const u=Object.fromEntries(['eye','F','R','U','lens','base','rough','metal','emission','kind','pass','material','shadows','roomProbe','floorMirror','screenSize','powerStage'].map(n=>[n,gl.getUniformLocation(shader,n)]));
  const check=()=>{if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Cinema render target unavailable')};
  const drawMeshes=()=>{for(const m of draws){gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,m.ic,gl.UNSIGNED_INT,0)}};
- gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.clearColor(.055,.035,.022,1);
+ gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.clearColor(.002,.0018,.0013,1);
  // 20 static depth maps, only generated once per context.
  const shadow=gl.createTexture(),shadowFB=gl.createFramebuffer();
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,shadow);
@@ -212,7 +225,7 @@ export function cinema(gl,canvas,meta,buf,getCamera,status,session){
  gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,dummy);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,255]));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
  gl.useProgram(shader);gl.uniform1i(u.shadows,0);gl.uniform1i(u.roomProbe,1);gl.uniform1i(u.floorMirror,2);
  function scene(eye,F,R,U,lens,pass,W,H){
-  gl.useProgram(shader);gl.uniform3fv(u.eye,eye);gl.uniform3fv(u.F,F);gl.uniform3fv(u.R,R);gl.uniform3fv(u.U,U);gl.uniform2fv(u.lens,lens);gl.uniform1i(u.pass,pass);gl.uniform2f(u.screenSize,W,H);gl.uniform1f(u.powerStage,pass===2?13:session.power);
+  gl.useProgram(shader);gl.uniform3fv(u.eye,eye);gl.uniform3fv(u.F,F);gl.uniform3fv(u.R,R);gl.uniform3fv(u.U,U);gl.uniform2fv(u.lens,lens);gl.uniform1i(u.pass,pass);gl.uniform2f(u.screenSize,W,H);gl.uniform1f(u.powerStage,pass===2?LAST:session.power);
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   for(const m of draws){gl.uniform3fv(u.base,m.color);gl.uniform1f(u.rough,m.rough);gl.uniform1f(u.metal,m.metal);gl.uniform1f(u.emission,m.emit);gl.uniform1f(u.kind,m.kind);gl.uniform1i(u.material,m.material);gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,m.ic,gl.UNSIGNED_INT,0)}
  }
@@ -270,7 +283,7 @@ export function cinema(gl,canvas,meta,buf,getCamera,status,session){
   gl.uniform3fv(tu.eye,eye);gl.uniform3fv(tu.F,F);gl.uniform3fv(tu.R,R);gl.uniform3fv(tu.U,U);gl.uniform2fv(tu.lens,lens);gl.uniform1i(tu.screen,5);
   gl.activeTexture(gl.TEXTURE5);gl.depthMask(false);
   for(const d of screens){
-   if(eye[1]>=d.y||session.power<({wall:9,capabilities:10,equipment:11,communication:12}[d.id]))continue;
+   if(eye[1]>=d.y||session.power<d.stage)continue;
    gl.uniform3f(tu.center,d.x,d.y,d.z);gl.uniform2f(tu.size,d.w,d.h);gl.bindTexture(gl.TEXTURE_2D,d.texture);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   }
   gl.depthMask(true);
