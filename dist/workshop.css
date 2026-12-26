@@ -218,40 +218,29 @@ html:has(dialog[open]){overflow:hidden}
  #best #bestPlay{padding:6px 16px}
 }
 
-/* Film index and single artwork */
-#workIndex{position:absolute;inset:0;background:linear-gradient(90deg,#05060ad1,transparent 65%),linear-gradient(transparent 12%,#04050a44 45%,#030408 95%)}
-.work-list{position:absolute;left:8%;width:42%;bottom:16%;z-index:2}
-.work-label,#workRows button{display:flex;align-items:center;justify-content:space-between}
-.work-label{margin-bottom:2vh}
-#galleryHeading{font:600 clamp(11px,1vw,15px) Space,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:#dddde2}
+/* The artwork is one two-by-two sheet. Each button displays one quadrant. */
+#workIndex{position:absolute;inset:0;background:linear-gradient(transparent 14%,#04040955 45%,#020308 98%)}
+.work-list{--card:min(20.7vw,36.4dvh);position:absolute;inset:18% 0 10%;width:fit-content;margin:auto;display:flex;flex-direction:column;justify-content:center;gap:2.6dvh}
+.work-label{display:flex;align-items:center;justify-content:space-between;text-shadow:0 2px 8px #000}
+#galleryHeading{font:600 clamp(11px,1vw,15px) Space,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:white}
 #workIndex button{background:none;border:0;color:white;padding:0;pointer-events:auto}
-#workIndex #bestOpen{padding:9px 0;font:500 clamp(13px,1.15vw,18px) Space,sans-serif}
+#workIndex #bestOpen{padding:9px 0;font:500 clamp(13px,1.15vw,18px) Space,sans-serif;text-shadow:0 2px 8px black}
 #bestOpen span{margin-left:6px;color:#ff5045}
 #bestOpen:hover{text-decoration:underline;text-underline-offset:5px}
-#workRows{border-bottom:1px solid #ffffff40}
-#workRows button{width:100%;height:min(11.8dvh,9.7vw);justify-content:flex-start;gap:2vw;border-top:1px solid #ffffff40;color:#bbbec5;font:700 min(4.8vw,8.3dvh)/1 Display,sans-serif;letter-spacing:-.008em;text-transform:uppercase;white-space:nowrap;transition:color .25s}
-#workRows span:first-child{font:500 clamp(12px,1.1vw,18px) Space,sans-serif;letter-spacing:.08em;color:#adaeb5}
-#workRows span:last-child{margin-left:auto;opacity:0;transform:translate(-6px,5px);font:400 .55em/1 Arial,sans-serif;transition:transform .25s,opacity .25s}
-#workRows .current{color:white}
-#workRows .current span{color:#ff5147;opacity:1;transform:none}
-#workStill{position:absolute;right:8%;bottom:16%;height:min(62dvh,53vw);width:min(35vw,48dvh);overflow:hidden;clip-path:polygon(15% 0,100% 0,85% 100%,0 100%);isolation:isolate}
-#workStill img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s,transform .65s;transform:scale(1.055)}
-#workStill .current{opacity:1;transform:none}
-#workStill:after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 64%,#05050977);border-block:1px solid #ffffff60}
-#workStill:focus-visible{outline-offset:-4px}
+#workRows{display:grid;grid-template-columns:repeat(4,var(--card));gap:min(2vw,3dvh)}
+#workRows button{display:block;position:relative;aspect-ratio:1049/1499;width:100%;perspective:950px;border-radius:4% / 3%}
+.diamond{display:block;position:absolute;inset:0;background-image:url(assets/diamond.webp);background-size:200% 200%;background-repeat:no-repeat;overflow:hidden;border-radius:inherit;box-shadow:0 12px 36px #000b;transition:transform .22s ease-out}
+.diamond:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at var(--x,50%) var(--y,35%),#fff6,transparent 42%),linear-gradient(116deg,transparent 25%,#47ceff40 40%,#ff78d442,#ffe49845 57%,transparent 72%);background-size:100% 100%,220% 100%;background-position:center,var(--x,50%) 50%;mix-blend-mode:screen;opacity:0;transition:opacity .24s}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ body:not(.paused) #workRows button:hover .diamond{transform:translateY(-1dvh) rotateX(var(--pitch,0deg)) rotateY(var(--yaw,0deg)) scale(1.035)}
+ body:not(.paused) #workRows button:hover .diamond:after{opacity:.7}
+}
 @media(max-aspect-ratio:94/100){
- .work-list{left:7%;width:86%;bottom:12%}
- .work-label{margin-bottom:.7dvh}
- #workRows button{height:8.6dvh;font-size:min(9vw,6.4dvh);gap:4vw}
- #workStill{top:15%;height:30%;right:7%;width:86%;clip-path:polygon(8% 0,100% 0,92% 100%,0 100%)}
- #workStill img{object-position:50% 48%}
- #workIndex{background:linear-gradient(transparent 20%,#040509c9 48%,#040509 90%)}
+ .work-list{--card:min(41vw,20.8dvh);inset:14% 0 11%;gap:1dvh}
+ #workRows{grid-template-columns:repeat(2,var(--card));gap:min(3vw,1.6dvh)}
  #galleryHeading{letter-spacing:.12em}
 }
 @media(max-height:540px) and (orientation:landscape){
- .work-list,#workStill{bottom:17%}
- .work-label{margin-bottom:0}
+ .work-list{--card:min(20.7vw,33dvh);gap:1dvh;inset:16% 0 14%}
  #workIndex #bestOpen{padding:5px 0}
 }
-@media(prefers-reduced-motion:reduce){#workStill img,#workRows span:last-child{transition:none}}
-.paused #workStill img{transition:none}
