@@ -1,5 +1,5 @@
 import {LAST,cues} from './activation.js?v=2';
-import {createGuideUI} from './assistant.js?v=4';
+import {createGuideUI} from './assistant.js?v=5';
 import {loadGuide,home} from './guide.js?v=4';
 const $=id=>document.getElementById(id),status=$('loading');
 let canvas=$('room'),gl=null;
@@ -117,7 +117,7 @@ window.addEventListener('keydown',e=>{
 });
 async function run(){
  await loadGuide();
- const records=await fetch('records.json').then(r=>r.json());guideUI=createGuideUI(session,{navigate:select,openBest,travel,reset:()=>select(0),records});
+ const records=await fetch('records.json?v=2').then(r=>r.json());session.records=records;const photo=new Image();photo.src=records.profilePhoto;try{await photo.decode();session.profilePhoto=photo}catch{};guideUI=createGuideUI(session,{navigate:select,openBest,travel,reset:()=>select(0),records});
  const meta=await fetch('room.json').then(r=>{if(!r.ok)throw Error('Missing room');return r.json()});
  const parts=await Promise.all(meta.parts.map(p=>fetch(p).then(r=>{if(!r.ok)throw Error('Room asset unavailable');return r.arrayBuffer()})));
  const buf=await new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();if(buf.byteLength!==meta.bytes)throw Error('Room asset incomplete');
@@ -139,14 +139,14 @@ async function run(){
    gl=null;
   }
   status.hidden=false;status.textContent='Preparing the archive…';
-  const {software}=await import('./software.js?v=9');
+  const {software}=await import('./software.js?v=10');
   software(canvas,meta,buf,getCamera,reduced,status,session);
  }
  function rendererFailed(error){fallback(error).catch(showFailure)}
  if(!gl)await fallback();
  else{
   try{
-   const {cinema}=await import('./cinema.js?v=10');
+   const {cinema}=await import('./cinema.js?v=11');
    canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();rendererFailed(new Error('Graphics context lost'))},{once:true});
    stopCinema=cinema(gl,canvas,meta,buf,getCamera,status,session,rendererFailed);
   }catch(error){await fallback(error)}

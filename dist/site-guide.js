@@ -19,11 +19,27 @@ function renderer(){
  const ctx=canvas.getContext('2d');return mesh=>{const tris=[];for(let j=0;j<mesh.length;j+=18)tris.push(j);tris.sort((a,b)=>(mesh[b+1]+mesh[b+7]+mesh[b+13])-(mesh[a+1]+mesh[a+7]+mesh[a+13]));ctx.clearRect(0,0,280,220);for(const j of tris){ctx.beginPath();for(let k=0;k<3;k++){const i=j+k*6,x=140+mesh[i]*99,y=212-mesh[i+2]*86;k?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.closePath();ctx.fillStyle=`rgb(${Math.round(mesh[j+3]*255)} ${Math.round(mesh[j+4]*255)} ${Math.round(mesh[j+5]*255)})`;ctx.fill()}};
 }
 function animate(now){if(panel.hidden||el.hidden){raf=0;return}raf=requestAnimationFrame(animate);if(now-last<85)return;last=now;session.speaking=speaking;session.mode=mode;draw?.(guideMesh(session,now/1000,[0,-5,1.7],true))}
-async function open(){if(el.hidden)return;panel.hidden=false;launch.setAttribute('aria-expanded','true');if(!ready){reply.textContent='Connecting to archive…';try{await loadGuide();records=await fetch('archives/records.json').then(r=>r.json());draw=renderer();ready=true;reply.textContent='Where shall we go?'}catch{reply.textContent='The 3D guide is unavailable, but you can still navigate.'}}if(!raf)raf=requestAnimationFrame(animate)}
+async function open(){if(el.hidden)return;panel.hidden=false;launch.setAttribute('aria-expanded','true');if(!ready){reply.textContent='Connecting to archive…';try{await loadGuide();records=await fetch('archives/records.json?v=2').then(r=>r.json());draw=renderer();ready=true;reply.textContent='Where shall we go?'}catch{reply.textContent='The 3D guide is unavailable, but you can still navigate.'}}if(!raf)raf=requestAnimationFrame(animate)}
 function close(){panel.hidden=true;launch.setAttribute('aria-expanded','false');stopMic();try{speechSynthesis.cancel()}catch{}}
 function say(t){reply.textContent=t;try{speechSynthesis.cancel();const u=makeAssistantUtterance(t);if(!u)return;u.onend=u.onerror=()=>speaking=false;speaking=true;speechSynthesis.speak(u)}catch{speaking=false}}
 function route(place){close();window.portfolioGuideGo?.(place)}
-function answer(text){const q=text.trim().toLowerCase();if(!q)return;if(/best work/.test(q))return route('best');if(/workshop|workspace/.test(q))return route('workshop');if(/work section|work gallery|selected work|show.*work/.test(q))return route('work');if(/about|profile|biography/.test(q))return route('about');if(/skills|expertise/.test(q))return say('Ashutosh works in visual design, motion and creative storytelling.');if(/software|tools/.test(q))return say('The workshop features DaVinci Resolve and After Effects.');if(/contact|resume|résumé/.test(q))return say('Those records have not been provided yet. Visit About to inspect the archive.');if(/who|ashutosh|designer/.test(q))return say(records?.introduction||'Ashutosh is a multidisciplinary designer.');if(/industry|industries|food|hospitality|interior|real estate/.test(q))return say('His work covers Food & Beverage, Hospitality, Interiors and Real Estate.');say('That record is not available yet. I can guide you to the Workshop, Work, About or Best Work.')}
+function answer(text){
+ const q=text.trim().toLowerCase();if(!q)return;
+ if(/best work/.test(q))return route('best');
+ if(/workshop|workspace/.test(q))return route('workshop');
+ if(/work section|work gallery|selected work|show.*work/.test(q))return route('work');
+ if(/(?:go|open|visit|take).*(?:about|profile|archive)/.test(q))return route('about');
+ if(!records)return say('The archive is still connecting. Please try again shortly.');
+ if(/resume|résumé|\bcv\b/.test(q)){say('Both résumé PDFs are available. Open About and select Contact to download them.');return}
+ if(/contact|email|phone|linkedin|hire|available|availability|location|where.*based/.test(q))return say('Ashutosh is based in '+records.location+'. Available for '+records.availability.toLowerCase()+'. Email: '+records.contact.email+'. Both phone numbers and LinkedIn are available in the About contact terminal.');
+ if(/skills|expertise|capabilities/.test(q))return say(records.skills.join(', ')+'.');
+ if(/software|tools|equipment/.test(q))return say(records.tools.join(', ')+'.');
+ if(/education|school|university/.test(q))return say(records.education.map(e=>e.institution+', '+e.qualification+', '+e.period).join('. '));
+ if(/industry|industries|food|hospitality|interior|real estate/.test(q))return say('His work covers '+records.categories.map(c=>c.name).join(', ')+'.');
+ if(/experience|journey|career|achievement|how many/.test(q))return say(records.experience+' of experience; '+records.achievement+'. Freelance since 2023 and The Vivid View since 2025.');
+ if(/who|ashutosh|designer|about|profile|biography/.test(q))return say(records.introduction);
+ say('That record is not available in the verified archive. I can help with Ashutosh’s profile, skills, career, tools and contact details.');
+}
 launch.onclick=()=>panel.hidden?open():close();$('guideClose').onclick=close;
 el.querySelectorAll('[data-place]').forEach(b=>b.onclick=()=>route(b.dataset.place));
 $('guideForm').onsubmit=e=>{e.preventDefault();const q=$('guideQuestion');answer(q.value);q.value=''};

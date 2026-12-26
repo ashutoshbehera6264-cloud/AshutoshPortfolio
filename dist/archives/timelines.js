@@ -14,7 +14,7 @@ const profile=[
 const TAU=Math.PI*2;
 const rng=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
-export function makeTimelines(reduced=false,scale=1){
+export function makeTimelines(reduced=false,scale=1,session={}){
  return [...displays,...profile].map(spec=>{
   const d={...spec,width:Math.round(spec.width*scale),height:Math.round(spec.height*scale)};
   const canvas=document.createElement('canvas');canvas.width=d.width;canvas.height=d.height;
@@ -33,16 +33,18 @@ export function makeTimelines(reduced=false,scale=1){
    grad.addColorStop(0,'#271b0d');grad.addColorStop(1,'#100d09');ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
    ctx.fillStyle='rgba(255,189,78,.035)';for(let y=2;y<H;y+=5)ctx.fillRect(0,y,W,1);
    if(d.profile!==undefined){
-    const line=(text,x,y,size,color='#f2bd6a')=>{ctx.fillStyle=color;ctx.font='bold '+Math.round(size*scale)+'px monospace';ctx.fillText(text,x*W,y*H)};
+    const line=(text,x,y,size,color='#f2bd6a')=>{ctx.fillStyle=color;ctx.font='bold '+Math.round(size*scale)+'px monospace';ctx.fillText(text,x*W,y*H,W*(.94-x))};
     ctx.strokeStyle='#936134';ctx.lineWidth=2*scale;ctx.strokeRect(W*.045,H*.045,W*.91,H*.91);
     if(d.profile===0){
-     line('PERSONNEL FILE',.09,.15,26);ctx.strokeStyle='#b68b49';ctx.strokeRect(W*.10,H*.22,W*.36,H*.60);
-     ctx.beginPath();ctx.arc(W*.28,H*.40,H*.097,0,TAU);ctx.stroke();ctx.beginPath();ctx.moveTo(W*.16,H*.69);ctx.quadraticCurveTo(W*.28,H*.47,W*.40,H*.69);ctx.stroke();
-     line('PHOTO',.51,.40,26);line('PENDING',.51,.54,26);line('ASHUTOSH',.51,.76,20);
+     line('PERSONNEL FILE',.09,.15,26);
+     const photo=session.profilePhoto;
+     if(photo){ctx.save();ctx.filter='sepia(.42) saturate(.72)';ctx.drawImage(photo,photo.width*.17,photo.height*.22,photo.width*.66,photo.height*.57,W*.09,H*.22,W*.37,H*.66);ctx.restore()}else{line('PHOTO',.10,.50,20);line('UNAVAILABLE',.10,.60,15)}
+     ctx.strokeStyle='#b68b49';ctx.strokeRect(W*.09,H*.22,W*.37,H*.66);
+     line('ASHUTOSH',.51,.39,26);line('BEHERA',.51,.51,26);line('HYDERABAD',.51,.73,18);line('INDIA',.51,.82,18);
     }else if(d.profile===1){
-     line('PROFILE / 01',.09,.16,25);line('ASHUTOSH',.09,.39,55);line('MULTIDISCIPLINARY',.09,.59,28);line('DESIGNER',.09,.73,36);line('VISUAL DESIGN  /  MOTION',.09,.86,19);
+     line('PERSONNEL PROFILE',.09,.16,25);line('ASHUTOSH',.09,.36,52);line('BEHERA',.09,.53,50);line('AI VIDEO EDITOR',.09,.69,30);line('MOTION GRAPHICS',.09,.81,30);line('DESIGNER',.09,.91,26);
     }else{
-     line('CREATIVE RECORD',.09,.16,25);line('VISUAL DESIGN',.09,.36,31);line('MOTION',.09,.53,31);line('STORYTELLING',.09,.70,31);line('4 INDUSTRIES',.09,.87,23);
+     line('CREATIVE RECORD',.09,.16,25);line('3+ YEARS',.09,.38,48);line('300+ VIDEOS',.09,.58,38);line('MOTION / AI',.09,.75,30);line('4 INDUSTRIES',.09,.88,23);
     }
     ctx.restore();return;
    }

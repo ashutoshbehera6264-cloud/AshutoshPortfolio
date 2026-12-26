@@ -298,7 +298,7 @@ function renderWorkshop(j){
 let snapTimer,archiveOpen=false,timeDoor,doorLoading,guideLoading,guideReady=false;
 // These optional experiences must never block or initialize during the opening.
 function loadGuideModule(){
- if(!guideLoading)guideLoading=import('./site-guide.js?v=4').catch(error=>{console.warn('Assistant unavailable',error);guideLoading=null});
+ if(!guideLoading)guideLoading=import('./site-guide.js?v=5').catch(error=>{console.warn('Assistant unavailable',error);guideLoading=null});
  return guideLoading;
 }
 function enableGuide(){if(guideReady)return;guideReady=true;document.body.classList.add('portfolio-guide-ready');loadGuideModule().then(()=>{if(entryGuide)window.showPortfolioGuide?.()})}

@@ -1,5 +1,5 @@
 // Static set: bake shadow depth + reflection probes once; animate just the peripheral screens.
-import {makeTimelines} from "./timelines.js?v=2";
+import {makeTimelines} from "./timelines.js?v=3";
 import {glslPower,LAST} from "./activation.js?v=2";
 import {guideMesh} from "./guide.js?v=4";
 const vertex=`#version 300 es
@@ -264,7 +264,7 @@ export function cinema(gl,canvas,meta,buf,getCamera,status,session,onFailure){
  // Lightweight display pass. The cached static scene and its depth buffer
  // are reused while the camera is still, even though the screens keep playing.
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
- const screens=makeTimelines(reduced.matches).map(d=>{
+ const screens=makeTimelines(reduced.matches,1,session).map(d=>{
   const texture=gl.createTexture();gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,texture);
   d.paint(0);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,d.canvas);
   for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);

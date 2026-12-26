@@ -1,4 +1,4 @@
-import {makeTimelines} from './timelines.js?v=2';
+import {makeTimelines} from './timelines.js?v=3';
 import {level,LAST,lampOn} from './activation.js?v=2';
 import {guideMesh} from './guide.js?v=4';
 // CPU depth-buffer renderer for devices without WebGL 2.
@@ -22,7 +22,7 @@ export function software(canvas,meta,buf,getCamera,reduced,status,session){
   for(let i=0;i<m.ic;i++)ix[i]=view.getUint32(i*4,true);
   return {...m,pos,light,ix,palette,q:new Float32Array(m.vc*3)}
  });
- const screens=makeTimelines(reduced.matches,.65);
+ const screens=makeTimelines(reduced.matches,.65,session);
  let last=0,prev='',frame,W,H,pixels,depth,background,guideDepth;
  function draw(now){requestAnimationFrame(draw);if(document.hidden||now-last<45)return;
   const {current,moving}=getCamera(Math.min(.12,(now-last)/1000));last=now;
