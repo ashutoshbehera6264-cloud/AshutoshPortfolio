@@ -45,11 +45,18 @@ color=color/(1.+color*.52);
 frag=vec4(pow(max(color,vec3(0)),vec3(1./2.2)),1.);}`;
 function compile(type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
 async function run(){
- if(!gl)throw Error('WebGL 2 is unavailable on this device. Open the lighting study instead.');
- const program=gl.createProgram();gl.attachShader(program,compile(gl.VERTEX_SHADER,vertex));gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
  const meta=await fetch('room.json').then(r=>{if(!r.ok)throw Error('Missing room');return r.json()});
  const parts=await Promise.all(meta.parts.map(p=>fetch(p).then(r=>{if(!r.ok)throw Error('Room asset unavailable');return r.arrayBuffer()})));
  const buf=await new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();if(buf.byteLength!==meta.bytes)throw Error('Room asset incomplete');
+ if(!gl){
+  const {software}=await import('./software.js');
+  software(canvas,meta,buf,dt=>{
+   current=current.map((v,i)=>reduced.matches?target[i]:v+(target[i]-v)*(1-Math.exp(-dt*5.7)));
+   return {current,moving:current.some((v,i)=>Math.abs(v-target[i])>.002)}
+  },reduced,status);
+  return
+ }
+ const program=gl.createProgram();gl.attachShader(program,compile(gl.VERTEX_SHADER,vertex));gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
  const draws=meta.meshes.map(m=>{let vao=gl.createVertexArray(),v=gl.createBuffer(),i=gl.createBuffer();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(buf,m.vo,m.vc*10),gl.STATIC_DRAW);for(let [idx,dim,type,norm,off]of [[0,3,gl.SHORT,false,0],[1,3,gl.BYTE,true,6],[2,1,gl.UNSIGNED_BYTE,true,9]]){gl.enableVertexAttribArray(idx);gl.vertexAttribPointer(idx,dim,type,norm,10,off)}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint8Array(buf,m.io,m.ic*4),gl.STATIC_DRAW);return {...m,vao,v,i}});
  const u=Object.fromEntries(['eye','F','R','U','lens','base','rough','metal','emission','kind'].map(n=>[n,gl.getUniformLocation(program,n)]));gl.enable(gl.DEPTH_TEST);gl.clearColor(.055,.037,.024,1);let last=0,prior='',raf=0;
  function draw(now){raf=requestAnimationFrame(draw);let dt=Math.min(.08,(now-last)/1000);last=now;if(document.hidden)return;

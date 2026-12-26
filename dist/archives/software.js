@@ -1,0 +1,43 @@
+// CPU depth-buffer renderer for devices without WebGL 2.
+export function software(canvas,meta,buf,getCamera,reduced,status){
+ const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas rendering is unavailable.');
+ const groups=meta.meshes.map(m=>{
+  const raw=new DataView(buf,m.vo,m.vc*10),pos=new Float32Array(m.vc*3),light=new Float32Array(m.vc),ix=new Uint32Array(m.ic),view=new DataView(buf,m.io,m.ic*4);
+  const palette=new Uint32Array(256);
+  for(let i=0;i<256;i++){
+   const a=i/255, rgb=m.color.map((c,k)=>{let v=m.emit>0?c*(1+Math.min(3,m.emit))*.75:c*[1.32,1.04,.73][k]*(.27+a*2.05);return Math.min(255,Math.max(0,Math.round(255*Math.pow(v/(1+v*.52),1/2.2))))});
+   palette[i]=(0xff000000|rgb[2]<<16|rgb[1]<<8|rgb[0])>>>0
+  }
+  for(let i=0;i<m.vc;i++){const off=i*10,j=i*3;for(let k=0;k<3;k++)pos[j+k]=raw.getInt16(off+2*k,true)/1024;light[i]=raw.getUint8(off+9)}
+  for(let i=0;i<m.ic;i++)ix[i]=view.getUint32(i*4,true);
+  return {...m,pos,light,ix,palette,q:new Float32Array(m.vc*3)}
+ });
+ let last=0,prev='',frame,W,H,pixels,depth;
+ function draw(now){requestAnimationFrame(draw);if(document.hidden||now-last<45)return;
+  const {current,moving}=getCamera(Math.min(.12,(now-last)/1000));last=now;
+  const cssW=canvas.clientWidth,cssH=canvas.clientHeight,ratio=cssW/cssH,scale=Math.min(1,(moving?720:1280)/Math.max(cssW,cssH));
+  const w=Math.max(1,Math.round(cssW*scale)),h=Math.max(1,Math.round(cssH*scale)),key=current.map(x=>x.toFixed(3)).join(',')+w+','+h;
+  if(key===prev)return;prev=key;
+  if(W!==w||H!==h){W=canvas.width=w;H=canvas.height=h;frame=ctx.createImageData(W,H);pixels=new Uint32Array(frame.data.buffer);depth=new Float32Array(W*H)}
+  pixels.fill(0xff0b1117);depth.fill(0);
+  const [ex,ey,ez,a,b,l]=current,sa=Math.sin(a),ca=Math.cos(a),sb=Math.sin(b),cb=Math.cos(b);
+  const f=(36/l)*.5,horizontal=Math.max(f,f/Math.max(.75,ratio)),vertical=Math.max(horizontal/ratio,.36),lens=.5*H/vertical;
+  for(const g of groups){let {pos,q,ix,light,palette}=g;
+   for(let j=0;j<pos.length;j+=3){const x=pos[j]-ex,y=pos[j+1]-ey,z=pos[j+2]-ez,forward=x*sa+y*ca,dist=forward*cb+z*sb;
+    q[j]=W*.5+lens*(x*ca-y*sa)/Math.max(.07,dist);q[j+1]=H*.5-lens*(z*cb-forward*sb)/Math.max(.07,dist);q[j+2]=dist>.075?1/dist:0}
+   for(let t=0;t<ix.length;t+=3){
+    const ia=ix[t],ib=ix[t+1],ic=ix[t+2],A=ia*3,B=ib*3,C=ic*3,az=q[A+2],bz=q[B+2],cz=q[C+2];if(Math.min(az,bz,cz)<=0)continue;
+    const ax=q[A],ay=q[A+1],bx=q[B],by=q[B+1],cx=q[C],cy=q[C+1];
+    const x0=Math.max(0,Math.ceil(Math.min(ax,bx,cx))),x1=Math.min(W-1,Math.floor(Math.max(ax,bx,cx))),y0=Math.max(0,Math.ceil(Math.min(ay,by,cy))),y1=Math.min(H-1,Math.floor(Math.max(ay,by,cy)));
+    if(x1<x0||y1<y0)continue;
+    const den=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);if(Math.abs(den)<.0001)continue;
+    const ustep=(by-cy)/den,vstep=(cy-ay)/den,la=light[ia],lb=light[ib],lc=light[ic];
+    for(let y=y0;y<=y1;y++){let u=((by-cy)*(x0-cx)+(cx-bx)*(y-cy))/den,v=((cy-ay)*(x0-cx)+(ax-cx)*(y-cy))/den,k=y*W+x0;
+     for(let x=x0;x<=x1;x++,k++,u+=ustep,v+=vstep){if(u<0||v<0||u+v>1)continue;const w=1-u-v,z=u*az+v*bz+w*cz;if(z<=depth[k])continue;depth[k]=z;pixels[k]=palette[Math.min(255,Math.max(0,Math.round((u*az*la+v*bz*lb+w*cz*lc)/z)))]}
+    }
+   }
+  }
+  ctx.putImageData(frame,0,0);status.hidden=true;
+ }
+ requestAnimationFrame(draw);
+}
