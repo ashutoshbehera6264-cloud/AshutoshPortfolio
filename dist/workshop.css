@@ -220,14 +220,11 @@ html:has(dialog[open]){overflow:hidden}
 
 /* The artwork is one two-by-two sheet. Each button displays one quadrant. */
 #workIndex{position:absolute;inset:0;background:linear-gradient(transparent 14%,#04040955 45%,#020308 98%)}
-.work-list{--card:min(20.7vw,36.4dvh);position:absolute;inset:18% 0 10%;width:fit-content;margin:auto;display:flex;flex-direction:column;justify-content:center;gap:2.6dvh}
-.work-label{display:flex;align-items:center;justify-content:space-between;text-shadow:0 2px 8px #000}
+.work-list{--card:min(16.5vw,35dvh);position:absolute;inset:18% 0 10%;width:fit-content;margin:auto;display:flex;flex-direction:column;justify-content:center;gap:4dvh}
+.work-label{display:flex;align-items:center;justify-content:center;text-shadow:0 2px 8px #000}
 #galleryHeading{font:600 clamp(11px,1vw,15px) Space,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:white}
 #workIndex button{background:none;border:0;color:white;padding:0;pointer-events:auto}
-#workIndex #bestOpen{padding:9px 0;font:500 clamp(13px,1.15vw,18px) Space,sans-serif;text-shadow:0 2px 8px black}
-#bestOpen span{margin-left:6px;color:#ff5045}
-#bestOpen:hover{text-decoration:underline;text-underline-offset:5px}
-#workRows{display:grid;grid-template-columns:repeat(4,var(--card));gap:min(2vw,3dvh)}
+#workRows{display:grid;grid-template-columns:repeat(5,var(--card));gap:min(1.8vw,3dvh)}
 #workRows button{display:block;position:relative;aspect-ratio:1049/1499;width:100%;perspective:950px;border-radius:4% / 3%}
 .diamond{display:block;position:absolute;inset:0;background-image:url(assets/diamond.webp);background-size:200% 200%;background-repeat:no-repeat;overflow:hidden;border-radius:inherit;box-shadow:0 12px 36px #000b;transition:transform .22s ease-out}
 .diamond:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at var(--x,50%) var(--y,35%),#fff6,transparent 42%),linear-gradient(116deg,transparent 25%,#47ceff40 40%,#ff78d442,#ffe49845 57%,transparent 72%);background-size:100% 100%,220% 100%;background-position:center,var(--x,50%) 50%;mix-blend-mode:screen;opacity:0;transition:opacity .24s}
@@ -236,11 +233,19 @@ html:has(dialog[open]){overflow:hidden}
  body:not(.paused) #workRows button:hover .diamond:after{opacity:.7}
 }
 @media(max-aspect-ratio:94/100){
- .work-list{--card:min(41vw,20.8dvh);inset:14% 0 11%;gap:1dvh}
+ .work-list{--card:min(39vw,14.5dvh);inset:14% 0 11%;gap:1dvh}
  #workRows{grid-template-columns:repeat(2,var(--card));gap:min(3vw,1.6dvh)}
+ #workRows #bestOpen{grid-column:1/-1;width:var(--card);justify-self:center}
  #galleryHeading{letter-spacing:.12em}
 }
 @media(max-height:540px) and (orientation:landscape){
- .work-list{--card:min(20.7vw,33dvh);gap:1dvh;inset:16% 0 14%}
- #workIndex #bestOpen{padding:5px 0}
+ .work-list{--card:min(16.5vw,31dvh);gap:1dvh;inset:16% 0 14%}
 }
+
+#workRows #bestOpen{transform:scale(1.06);z-index:1}
+#bestOpen .diamond{background:url(assets/gold.webp) center/100% 100% no-repeat;box-shadow:0 12px 36px #000b,0 0 24px #ffad2538}
+#bestOpen .diamond:after{background:radial-gradient(ellipse at var(--x,50%) var(--y,35%),#fffbd4ab,transparent 45%)}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.paused) #bestOpen .diamond:before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 32%,#ffe79938 44%,#fffce6a8 48%,transparent 52%,#fff4c34a 55%,transparent 61%);mix-blend-mode:screen;animation:goldSweep 5.6s ease-in-out infinite}
+}
+@keyframes goldSweep{0%{transform:translateX(-110%)}38%,100%{transform:translateX(110%)}}

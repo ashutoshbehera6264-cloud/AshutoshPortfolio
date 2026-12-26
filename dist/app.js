@@ -141,14 +141,8 @@ document.addEventListener('keydown',e=>{
  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();jump(selected+(e.key==='ArrowRight'?1:-1))}
 });
 const workIndex=$('workIndex');
-let preview=0;
-for(const [i,p] of projectData.entries()){
- const row=p.row=document.createElement('button');
- row.setAttribute('aria-label','Explore '+p.name);
- const face=document.createElement('span');
- face.className='diamond';
- face.style.backgroundPosition=(i%2?100:0)+'% '+(i>=2?100:0)+'%';
- row.append(face);
+const workRows=$('workRows'),goldCard=$('bestOpen');
+function bindCard(row,face){
  row.onpointermove=e=>{
   if(e.pointerType==='touch'||paused||reduced.matches)return;
   const r=row.getBoundingClientRect();
@@ -161,14 +155,27 @@ for(const [i,p] of projectData.entries()){
  row.onpointerleave=row.onpointercancel=()=>{
   for(const key of ['--x','--y','--pitch','--yaw'])face.style.removeProperty(key)
  };
- row.onclick=()=>openWork(i+3);
  row.onkeydown=e=>{
-  const delta={ArrowUp:mobile?-2:-1,ArrowDown:mobile?2:1,ArrowLeft:-1,ArrowRight:1}[e.key];
+  const delta={ArrowUp:-1,ArrowDown:1,ArrowLeft:-1,ArrowRight:1}[e.key];
   if(!delta)return;
   e.preventDefault();e.stopPropagation();
-  projectData[(i+delta+projectData.length)%projectData.length].row.focus({preventScroll:true})
+  const cards=Array.from(workRows.children);
+  cards[(cards.indexOf(row)+delta+cards.length)%cards.length].focus({preventScroll:true})
  };
- $('workRows').append(row);
+}
+bindCard(goldCard,goldCard.firstElementChild);
+let preview=0;
+for(const [i,p] of projectData.entries()){
+ const row=p.row=document.createElement('button');
+ row.setAttribute('aria-label','Explore '+p.name);
+ const face=document.createElement('span');
+ face.className='diamond';
+ face.style.backgroundPosition=(i%2?100:0)+'% '+(i>=2?100:0)+'%';
+ row.append(face);
+ bindCard(row,face);
+ row.onclick=()=>openWork(i+3);
+ if(i===2)workRows.append(goldCard);
+ workRows.append(row);
  const el=document.createElement('button');el.className='film-screen';
  el.innerHTML='<img class="category-cover" alt="" src="assets/cover-'+i+'.jpg"><span class="scan"></span><span class="caption">'+p.name+'</span><span class="view-icon" aria-hidden="true"></span>';
  p.el=el;
