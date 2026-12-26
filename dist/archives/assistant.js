@@ -6,7 +6,7 @@ export function createGuideUI(session,{navigate,openBest,reset,records}){
  const panel=$('terminal'),subtitle=$('subtitle'),output=$('terminalOutput'),form=$('questionForm'),input=$('question'),label=$('stationName'),details=$('stationDetails');
  const synth=window.speechSynthesis;let speechEnabled=true,voiceActive=false,utterance,st=0,closed=false;
  const descriptions={
-  1:['CONTROL DESK','Ask Tick about Ashutosh or choose a station.'],
+  1:['ASSISTANT STATION','Ask Miss Minutes about Ashutosh or choose a station.'],
   2:['PERSONNEL ARCHIVES',records.introduction+' A profile photograph has not been provided.'],
   3:['CHRONOMONITORING','Explore the four creative branches. Verified career dates and milestones have not been supplied.'],
   4:['CAPABILITIES',records.skills.join(' · ')+'.'],
@@ -56,12 +56,12 @@ export function createGuideUI(session,{navigate,openBest,reset,records}){
  for(const [q] of prompts){let b=document.createElement('button');b.type='button';b.textContent=q;b.addEventListener('click',()=>answer(q));$('questions').append(b)}
  for(const c of records.categories){let b=document.createElement('button');b.type='button';b.textContent=c.name;b.onclick=()=>{unlock();speak(c.description,'point')};$('branches').append(b)}
  form.addEventListener('submit',e=>{e.preventDefault();const q=input.value.trim();input.value='';if(q)answer(q)});
- $('askGuide').onclick=()=>{unlock();showStation(1);if(!session.guide){session.guide=true;session.materialized=performance.now()}session.station=1;session.dirty=true;navigate(1);speak('Hello! I’m Tick, your archive guide. Choose a question or ask me about Ashutosh.','wave')};
+ $('askGuide').onclick=()=>{unlock();showStation(1);if(!session.guide){session.guide=true;session.materialized=performance.now()}session.station=7;session.dirty=true;navigate(7);speak('Hello! I’m Miss Minutes, your archive guide. Choose a question or ask me about Ashutosh.','wave')};
  $('closeTerminal').onclick=()=>{panel.hidden=true;subtitle.hidden=true;try{synth?.cancel()}catch{};session.speaking=false;session.mode='idle';session.dirty=true};
  $('soundGuide').onclick=()=>{unlock();speechEnabled=!speechEnabled;$('soundGuide').setAttribute('aria-pressed',String(!speechEnabled));$('soundGuide').textContent=speechEnabled?'Voice on':'Voice off';if(!speechEnabled)synth?.cancel()};
  $('bestTerminal').onclick=()=>{synth?.cancel();openBest()};
  const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(Recognition){$('micGuide').hidden=false;$('micGuide').onclick=()=>{unlock();try{const mic=new Recognition();mic.lang='en-US';mic.interimResults=false;mic.onresult=e=>answer(e.results[0][0].transcript);mic.onerror=()=>{output.textContent='Microphone unavailable. Type your question instead.'};mic.start()}catch{output.textContent='Microphone unavailable. Type your question instead.'}}}
  window.addEventListener('pagehide',()=>{closed=true;try{synth?.cancel()}catch{}});
- return {greet(){session.guide=true;session.station=0;session.materialized=performance.now();session.dirty=true;speak('Hey there! Welcome to the Temporal Archives. You’re here to learn about Ashutosh, right? I’m Tick, your guide. How can I help you today?','wave')},showStation,unlock,stop(){try{synth?.cancel()}catch{};session.speaking=false;session.dirty=true}};
+ return {greet(){session.guide=true;session.station=0;session.materialized=performance.now();session.dirty=true;speak('Hey there! Welcome to the Temporal Archives. You’re here to learn about Ashutosh, right? I’m Miss Minutes, your guide. How can I help you today?','wave')},showStation,unlock,stop(){try{synth?.cancel()}catch{};session.speaking=false;session.dirty=true}};
 }

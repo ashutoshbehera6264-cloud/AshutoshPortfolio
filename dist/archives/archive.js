@@ -1,5 +1,6 @@
 import {LAST,cues} from './activation.js?v=1';
-import {createGuideUI} from './assistant.js?v=1';
+import {createGuideUI} from './assistant.js?v=2';
+import {loadGuide,home} from './guide.js?v=2';
 const $=id=>document.getElementById(id),canvas=$('room'),status=$('loading');
 const gl=canvas.getContext('webgl2',{alpha:false,antialias:true});
 const views=[
@@ -9,7 +10,8 @@ const views=[
  [[0,3.25,3.1],[0,10.3,4.1],45],
  [[-4,-2.9,2.4],[-6.4,2.2,1.85],46],
  [[4,-2.9,2.4],[6.4,2.2,1.85],46],
- [[5.0,.2,2.5],[6.4,6.7,1.85],46]
+ [[5.0,.2,2.5],[6.4,6.7,1.85],46],
+ [[5.25,-6.7,2.15],[5.25,-.4,1.55],42]
 ];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -37,12 +39,12 @@ window.addEventListener('pagehide',()=>{clearInterval(relayTimer);guideUI?.stop(
 
 function select(i){target=pose(views[i]);$('view').value=String(i);$('inspect').hidden=i===0}
 $('view').onchange=e=>select(+e.target.value);$('reset').onclick=()=>{select(0);guideUI?.stop();$('terminal').hidden=true;$('subtitle').hidden=true;session.station=0;session.materialized=performance.now();session.dirty=true};
-$('inspect').onclick=()=>{if(session.power>=LAST){unlockAudio();guideUI?.showStation(+$('view').value,{talk:true})}};
+$('inspect').onclick=()=>{if(session.power>=LAST){unlockAudio();(+$('view').value===7?$('askGuide').click():guideUI?.showStation(+$('view').value,{talk:true}))}};
 $('render').onclick=()=>$('photo').showModal();$('close').onclick=()=>$('photo').close();
 
 // Room coordinates match the original set. Reserve clearance around the console,
 // department furniture, rear cabinets, chairs and architectural pillars.
-const obstacles=[[-3.95,3.95,-2.95,1.55]];
+const obstacles=[[-3.95,3.95,-2.95,1.55],[3.96,6.54,-1.69,.89]];
 for(const x of [-6.4,6.4]){
  for(const y of [2.2,6.7])obstacles.push([x-1.88,x+1.88,y-1.15,y+.85]);
 }
@@ -84,10 +86,10 @@ function hitStation(e){
  const r=canvas.getBoundingClientRect(),[ex,ey,ez,a,b,l]=current,ratio=r.width/r.height,f=(36/l)*.5,horizontal=Math.max(f,f/Math.max(.75,ratio)),vertical=Math.max(horizontal/ratio,.36);
  const u=(2*(e.clientX-r.left)/r.width-1)*vertical*ratio,v=(1-2*(e.clientY-r.top)/r.height)*vertical;
  const sa=Math.sin(a),ca=Math.cos(a),sb=Math.sin(b),cb=Math.cos(b),ray=[sa*(cb-v*sb)+ca*u,ca*(cb-v*sb)-sa*u,sb+cb*v];
- const stations=[[1,0,-2.45,3.7,0,2.65],[1,0,-1.55,.75,1.6,3.3],[2,-6.4,6.04,1.55,0,3.1],[3,0,10.10,4.35,2.65,4.1],[4,-6.4,1.42,1.55,0,3.1],[5,6.4,1.42,1.55,0,3.1],[6,6.4,5.92,1.55,0,3.1]];
+ const stations=[[7,home[0],home[1]-.5,1.3,0,3.0],[1,0,-2.45,3.7,0,2.65],[1,0,-1.55,.75,1.6,3.3],[2,-6.4,6.04,1.55,0,3.1],[3,0,10.10,4.35,2.65,4.1],[4,-6.4,1.42,1.55,0,3.1],[5,6.4,1.42,1.55,0,3.1],[6,6.4,5.92,1.55,0,3.1]];
  let hit=0,near=Infinity;
  for(const [i,x,y,r,z0,z1] of stations){const t=(y-ey)/ray[1],wx=ex+t*ray[0],wz=ez+t*ray[2];if(t>0&&t<near&&Math.abs(wx-x)<r&&wz>=z0&&wz<=z1){near=t;hit=i}}
- if(hit){unlockAudio();guideUI?.showStation(hit,{talk:true})}
+ if(hit){unlockAudio();if(hit===7){$('askGuide').click()}else guideUI?.showStation(hit,{talk:true})}
 }
 function endDrag(e){if(drag?.id!==e.pointerId)return;const tap=drag.travel<8&&e.type==='pointerup';drag=null;if(tap)hitStation(e)}
 canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',endDrag);canvas.addEventListener('lostpointercapture',endDrag);
@@ -100,6 +102,7 @@ window.addEventListener('keydown',e=>{
  }else if(e.key==='Escape')select(0);
 });
 async function run(){
+ await loadGuide();
  const records=await fetch('records.json').then(r=>r.json());guideUI=createGuideUI(session,{navigate:select,openBest,reset:()=>select(0),records});
  const meta=await fetch('room.json').then(r=>{if(!r.ok)throw Error('Missing room');return r.json()});
  const parts=await Promise.all(meta.parts.map(p=>fetch(p).then(r=>{if(!r.ok)throw Error('Room asset unavailable');return r.arrayBuffer()})));
@@ -110,10 +113,10 @@ async function run(){
    return {current,moving:current.some((v,i)=>Math.abs(v-target[i])>.002)}
  };
  if(!gl){
-  const {software}=await import('./software.js?v=6');
+  const {software}=await import('./software.js?v=7');
   software(canvas,meta,buf,getCamera,reduced,status,session);
  }else{
- const {cinema}=await import('./cinema.js?v=6');
+ const {cinema}=await import('./cinema.js?v=7');
  cinema(gl,canvas,meta,buf,getCamera,status,session);
  }
  const wait=()=>{if(status.hidden){ready=true;if(embedded)post('archive:ready');else activate()}else requestAnimationFrame(wait)};requestAnimationFrame(wait);

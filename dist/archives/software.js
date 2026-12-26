@@ -1,6 +1,6 @@
 import {makeTimelines} from './timelines.js?v=1';
 import {level} from './activation.js?v=1';
-import {guideMesh} from './guide.js?v=1';
+import {guideMesh} from './guide.js?v=2';
 // CPU depth-buffer renderer for devices without WebGL 2.
 export function software(canvas,meta,buf,getCamera,reduced,status,session){
  const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas rendering is unavailable.');

@@ -1,7 +1,7 @@
 // Static set: bake shadow depth + reflection probes once; animate just the peripheral screens.
 import {makeTimelines} from "./timelines.js?v=1";
 import {glslPower} from "./activation.js?v=1";
-import {guideMesh} from "./guide.js?v=1";
+import {guideMesh} from "./guide.js?v=2";
 const vertex=`#version 300 es
 precision highp float;
 layout(location=0)in vec3 position; layout(location=1)in vec3 normal;layout(location=2)in float baked;
