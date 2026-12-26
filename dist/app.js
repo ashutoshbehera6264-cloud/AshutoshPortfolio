@@ -141,10 +141,25 @@ document.addEventListener('keydown',e=>{
 });
 const workIndex=$('workIndex');
 const workRows=$('workRows'),goldCard=$('bestOpen');
-function bindCard(row,face){
+function addTrim(face){
  const trim=document.createElement('span');
  trim.className='card-trim';
  face.append(trim);
+}
+function categoryCard(i){
+ const p=projectData[i];
+ const face=document.createElement('span');
+ face.className='diamond';
+ const plaque=document.createElement('span');
+ plaque.className='card-plaque';
+ plaque.textContent=p.id==='theos'?'INTERIOR':p.category;
+ face.append(plaque);
+ face.style.backgroundPosition=(i%2?100:0)+'% '+(i>=2?100:0)+'%';
+ face.setAttribute('aria-hidden','true');
+ addTrim(face);
+ return face
+}
+function bindCard(row,face){
  row.onpointermove=e=>{
   if(e.pointerType==='touch'||paused||reduced.matches)return;
   const r=row.getBoundingClientRect();
@@ -165,30 +180,33 @@ function bindCard(row,face){
   cards[(cards.indexOf(row)+delta+cards.length)%cards.length].focus({preventScroll:true})
  };
 }
+addTrim(goldCard.firstElementChild);
 bindCard(goldCard,goldCard.firstElementChild);
 let preview=0;
 for(const [i,p] of projectData.entries()){
  const row=p.row=document.createElement('button');
  row.setAttribute('aria-label','Explore '+p.name);
- const face=document.createElement('span');
- face.className='diamond';
- const plaque=document.createElement('span');
- plaque.className='card-plaque';
- plaque.textContent=p.id==='theos'?'INTERIOR':p.category;
- face.append(plaque);
- face.style.backgroundPosition=(i%2?100:0)+'% '+(i>=2?100:0)+'%';
+ const face=categoryCard(i);
  row.append(face);
  bindCard(row,face);
  row.onclick=()=>openWork(i+3);
  if(i===2)workRows.append(goldCard);
  workRows.append(row);
  const el=document.createElement('button');el.className='film-screen';
- el.innerHTML='<img class="category-cover" alt="" src="assets/cover-'+i+'.jpg"><span class="scan"></span><span class="caption">'+p.name+'</span><span class="view-icon" aria-hidden="true"></span>';
+ el.append(categoryCard(i));
  p.el=el;
  el.onclick=()=>active===i?showCover(i,el):openWork(i+3);
  const card=document.createElement('button');
  card.className='case';
- card.innerHTML='<div class="case-media"><img loading="lazy" alt="" src="assets/cover-'+i+'.jpg"></div><div class="case-info"><h3>'+p.name+'</h3></div>';
+ const media=document.createElement('div');
+ media.className='case-media';
+ media.append(categoryCard(i));
+ const label=document.createElement('div');
+ label.className='case-info';
+ const heading=document.createElement('h3');
+ heading.textContent=p.name;
+ label.append(heading);
+ card.append(media,label);
  card.onclick=()=>showCover(i,card);
  $('sectionCovers').append(card);
  $('displays').append(el)
@@ -225,8 +243,7 @@ function selectPick(i){
  chapters.forEach((b,n)=>b.setAttribute('aria-pressed',String(n===pickIndex)));
  $('bestMeta').textContent=projectData[item.cover].name;
  $('bestTitle').textContent=item.title;
- featured.src='assets/cover-'+item.cover+'.jpg';
- featured.alt=projectData[item.cover].name;
+ featured.replaceChildren(categoryCard(item.cover));
 }
 launch.onclick=()=>{
  clearTimeout(snapTimer);
@@ -260,7 +277,7 @@ function renderWorkshop(j){
  grade.style.setProperty('--shade',(.015+.53*grid+.16*focus).toFixed(3));
  const pick=Math.round(index);setActive(focus>.43?pick:-1);
  if(active>=0)info.style.opacity=clamp((focus-.43)*2,0,1)*(.52+.48*(1-ease(Math.abs(pick-index)*2)));
- const fullH=mobile?Math.min(h*.415,w*.94):Math.min(h*.692,w*.644),fullW=fullH*9/16;
+ const fullH=mobile?Math.min(h*.415,w*.94):Math.min(h*.692,w*.55),fullW=fullH*1049/1499;
  for(const [i,p] of projectData.entries()){
    const off=i-index,dist=Math.abs(off),el=p.el;
    const show=ease((focus-.34)/.66)*(1-ease(dist));
@@ -328,7 +345,7 @@ function tick(now){
 function showCover(i,button){
  restore=button;
  $('coverTitle').textContent=projectData[i].name;
- $('fullCover').src='assets/cover-'+i+'.jpg';
+ $('fullCover').replaceChildren(categoryCard(i));
  dialog.showModal();
 }
 $('viewCover').onclick=e=>{if(active>=0)showCover(active,e.currentTarget)};

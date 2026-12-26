@@ -13,17 +13,10 @@
 #explore:after{content:none}
 #intro[inert] #explore{pointer-events:none}
 
-.film-screen{position:absolute;pointer-events:auto;padding:0;border:1px solid #ffcbc699;background:#261617;box-shadow:0 0 0 4px #f8ebe715,0 20px 50px #030308a8,0 0 17px #ff4e4026;transition:box-shadow .2s,border-color .2s;overflow:hidden;color:white}
+.film-screen{position:absolute;pointer-events:auto;padding:0;border:0;background:transparent;border-radius:4% / 3%;box-shadow:0 0 0 4px #f8ebe715,0 20px 50px #030308a8,0 0 17px #ff4e4026;transition:box-shadow .2s,border-color .2s;overflow:hidden;color:white}
 .film-screen[hidden]{display:none}
 .film-screen[inert]{pointer-events:none}
 .film-screen:hover,.film-screen:focus-visible{box-shadow:0 0 0 4px #fff2,0 0 36px #ff382b83;border-color:white}
-.scan{width:100%;height:100%;display:block;position:absolute;inset:0;object-fit:cover;pointer-events:none}
-.scan{background:linear-gradient(transparent 49%,#06050636 65%,#070405ee 100%),repeating-linear-gradient(#fffffe0a 0 1px,transparent 1px 4px);box-shadow:inset 0 0 18px #ffede524}
-.caption{position:absolute;left:8%;right:5%;bottom:6%;text-align:left;font:700 min(2.35vw,3.8vh)/1.03 Display,sans-serif;text-transform:uppercase;text-shadow:0 2px 6px #000}
-.caption:before{content:'';display:block;background:#ff4133;width:23px;height:3px;margin-bottom:10px}
-.view-icon{display:none}
-.large .caption,.large .view-icon{display:none}
-.large .scan{background:none}
 #projectInfo{left:10%;top:50%;transform:translateY(-50%);width:38%;max-width:520px;padding:0;border:0;text-align:left}
 #projectName{font-size:min(7.5vw,10.8vh);margin:0 0 2.4vh;text-transform:uppercase;overflow-wrap:normal}
 #projectBlurb{font-size:clamp(14px,2.05vh,20px);max-width:340px;margin:0 0 2.6vh;color:#f6eeee}
@@ -143,7 +136,6 @@
 }
 @media(prefers-reduced-motion:reduce){#roomMesh{transition:none}}
 
-.category-cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;pointer-events:none}.film-screen .scan{z-index:2}.film-screen .caption{z-index:3}
 #exhibition{background:radial-gradient(ellipse,#282a30,#07080a)}
 .fallback #exhibition{background:url(assets/studio-hd.jpg) center/cover}
 .walk.looking.hit{cursor:pointer}
@@ -191,10 +183,10 @@ html:has(dialog[open]){overflow:hidden}
 .best-copy{width:44%;z-index:1}
 #bestMeta{color:#ff8d79;margin:0}
 #bestTitle{font:700 min(10vw,15vh)/.91 Display,sans-serif;letter-spacing:-.018em;text-transform:uppercase;margin:3vh 0 4vh;max-width:5ch;color:#fff6ed;background:linear-gradient(#fff,#e2d4ca 65%,#998985);background-clip:text;-webkit-text-fill-color:transparent}
-.best-frame{position:relative;width:min(32vw,38vh);aspect-ratio:462/826}
+.best-frame{position:relative;width:min(32vw,38vh);aspect-ratio:1049/1499}
 .best-frame:before,.best-frame:after{content:'';position:absolute;top:50%;left:50%;width:156%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);border:1px solid #ffa98864;box-shadow:0 0 24px #ff421a26,inset 0 0 24px #ff421a33;z-index:-1}
 .best-frame:after{width:168%;background:repeating-conic-gradient(#ffc7a788 0deg .28deg,transparent .28deg 3deg);mask:radial-gradient(closest-side,transparent 97%,black 97%);border:0}
-#bestCover{display:block;width:100%;height:100%;object-fit:contain;background:black;outline:1px solid #ffffff59;box-shadow:0 20px 55px #0009}
+#bestCover{position:absolute;inset:0;border-radius:4% / 3%}
 .best-nav{gap:3vw;z-index:1}
 #best .best-nav button{flex:1;text-align:left;white-space:pre;border-top:1px solid #ffffff42;color:#c2bbc0;padding:1.7vh 0 .5vh;font-size:clamp(13px,1.1vw,18px)}
 #best .best-nav button:is(:hover,[aria-pressed=true]){border-color:#ff5342;color:white;box-shadow:0 -2px #ff5342}
@@ -256,10 +248,10 @@ html:has(dialog[open]){overflow:hidden}
 .card-trim:after{width:9%;aspect-ratio:1;transform:rotate(45deg);background:linear-gradient(135deg,currentColor 50%,#fff9);box-shadow:0 0 0 .2cqw currentColor}
 
 #sectionCovers{grid-template-columns:repeat(4,minmax(0,1fr))}
-#sectionCovers .case-media{aspect-ratio:462/826}
+#sectionCovers .case-media{aspect-ratio:1049/1499;border:0;border-radius:4% / 3%;background:transparent}
 #sectionCovers .case-info h3{font-size:clamp(20px,2.2vw,36px)}
 #sectionCovers .case,.film-screen{cursor:zoom-in}
-#player{width:min(92vw,45svh)}
+#player{width:min(92vw,63svh - 46px)}
 #coverTitle{margin:0}
-#fullCover{display:block;width:100%;max-height:calc(92svh - 66px);object-fit:contain}
+#fullCover{position:relative;width:100%;aspect-ratio:1049/1499;border-radius:4% / 3%}
 @media(max-width:760px){#sectionCovers{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 14px}}
