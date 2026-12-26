@@ -34,7 +34,7 @@ function activate(){
  session.power=0;cue.hidden=true;
  // Keep each fixture independent, but measure the sequence against real
  // elapsed time so a slower graphics device cannot stretch the start-up.
- const started=performance.now(),darkPause=150,step=62;
+ const started=performance.now(),darkPause=300,step=100;
  function advance(){
   const elapsed=performance.now()-started;
   const phase=Math.min(LAST,Math.max(0,Math.floor((elapsed-darkPause)/step)+1));
