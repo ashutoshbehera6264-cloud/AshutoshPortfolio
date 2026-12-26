@@ -249,3 +249,13 @@ html:has(dialog[open]){overflow:hidden}
  body:not(.paused) #bestOpen .diamond:before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 32%,#ffe79938 44%,#fffce6a8 48%,transparent 52%,#fff4c34a 55%,transparent 61%);mix-blend-mode:screen;animation:goldSweep 5.6s ease-in-out infinite}
 }
 @keyframes goldSweep{0%{transform:translateX(-110%)}38%,100%{transform:translateX(110%)}}
+
+/* Align live labels and metal inlays with the engraved edges on the card faces. */
+.diamond{container-type:inline-size}
+.card-plaque,.card-trim{position:absolute;display:grid;place-items:center;pointer-events:none}
+.card-plaque{left:21%;width:57.5%;top:62.1%;height:4.9%;clip-path:polygon(5% 0,95% 0,100% 50%,95% 100%,5% 100%,0 50%);background:linear-gradient(115deg,#aaa8a5,#e9e6df 32%,#c4c1bd 57%,#dedad5 79%,#aaa8a6);color:#211d1b;font:700 5.45cqw/1 Display,sans-serif;letter-spacing:.025em;white-space:nowrap;text-shadow:0 1px #fff9}
+.card-trim{left:33.8%;width:31.8%;top:85.1%;height:4.55%;clip-path:polygon(13% 0,87% 0,100% 100%,0 100%);background:linear-gradient(115deg,#858389,#dedcd7 36%,#b7b6b4 62%,#79787b);color:#494650}
+#bestOpen .card-trim{left:34%;width:31.5%;top:85.85%;height:4.7%;background:linear-gradient(115deg,#ca8513,#ffed97 36%,#ffd052 62%,#c88414);color:#865008}
+.card-trim:before,.card-trim:after{content:"";position:absolute}
+.card-trim:before{width:62%;height:6%;background:linear-gradient(90deg,transparent,currentColor 36%,transparent 36% 64%,currentColor 64%,transparent)}
+.card-trim:after{width:9%;aspect-ratio:1;transform:rotate(45deg);background:linear-gradient(135deg,currentColor 50%,#fff9);box-shadow:0 0 0 .2cqw currentColor}

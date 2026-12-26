@@ -143,6 +143,9 @@ document.addEventListener('keydown',e=>{
 const workIndex=$('workIndex');
 const workRows=$('workRows'),goldCard=$('bestOpen');
 function bindCard(row,face){
+ const trim=document.createElement('span');
+ trim.className='card-trim';
+ face.append(trim);
  row.onpointermove=e=>{
   if(e.pointerType==='touch'||paused||reduced.matches)return;
   const r=row.getBoundingClientRect();
@@ -170,6 +173,10 @@ for(const [i,p] of projectData.entries()){
  row.setAttribute('aria-label','Explore '+p.name);
  const face=document.createElement('span');
  face.className='diamond';
+ const plaque=document.createElement('span');
+ plaque.className='card-plaque';
+ plaque.textContent=p.id==='theos'?'INTERIOR':p.category;
+ face.append(plaque);
  face.style.backgroundPosition=(i%2?100:0)+'% '+(i>=2?100:0)+'%';
  row.append(face);
  bindCard(row,face);
