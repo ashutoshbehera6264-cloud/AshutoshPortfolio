@@ -22,7 +22,7 @@ const loader=$('openingLoader'),openingVideo=$('openingVideo'),skip=$('skipOpeni
 // Bring the red stage up with the original film's red title reveal.
 function matchTitle(){
  if(!opening)return;
- loader.classList.toggle('title-arrival',openingVideo.currentTime>=5.1);
+ loader.classList.toggle('title-arrival',openingVideo.currentTime>=6.12);
  if(openingVideo.requestVideoFrameCallback)openingVideo.requestVideoFrameCallback(matchTitle);
 }
 if(openingVideo.requestVideoFrameCallback)openingVideo.requestVideoFrameCallback(matchTitle);
