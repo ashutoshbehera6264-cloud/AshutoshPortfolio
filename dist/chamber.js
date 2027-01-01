@@ -96,9 +96,9 @@ export function buildChamber(canvas,anchor){
      const points=[];let depth=0;
      for(const off of [0,7,14,35]){
       const j=i+off,X=data[j],Y=data[j+1],Z=data[j+2],z=8.4-Z-.132*Y-mouse*.12*X;
-      points.push(cx+scale*(X-mouse*.12*Z)/z,cy-scale*(Y-.132*Z)/z);depth+=z
+      if(z<.5){depth=-10000;break}points.push(cx+scale*(X-mouse*.12*Z)/z,cy-scale*(Y-.132*Z)/z);depth+=z
      }
-     faces.push([depth,points,data[i+6],Math.abs(data[i+4]*.75+data[i+5]*.48+data[i+3]*.36)])
+     if(depth>0)faces.push([depth,points,data[i+6],Math.abs(data[i+4]*.75+data[i+5]*.48+data[i+3]*.36)])
     }
     faces.sort((a,b)=>b[0]-a[0]);
     for(const [,p,m,l] of faces){
