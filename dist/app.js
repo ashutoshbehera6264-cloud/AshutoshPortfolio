@@ -273,7 +273,7 @@ best.addEventListener('pointermove',e=>room3D?.move(e.clientX/innerWidth*2-1,e.c
 function renderChamber(){
  if(!best.open)return;
  if(room3D){room3D.play(collection===4,paused||reduced.matches);return}
- if(!roomImport)roomImport=import('./chamber.js?v=1').then(m=>{room3D=m.buildChamber(volume,mount);if(room3D)renderChamber()}).catch(console.warn)
+ if(!roomImport)roomImport=import('./chamber.js?v=2').then(m=>{room3D=m.buildChamber(volume,mount);if(room3D)renderChamber()}).catch(console.warn)
 }
 function illuminate(){
  renderChamber();

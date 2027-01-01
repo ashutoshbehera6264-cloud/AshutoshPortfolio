@@ -1,8 +1,8 @@
 // Model space is in metres, Y up. Geometry is batched into one static mesh.
 export function buildChamber(canvas,anchor){
  const gl=canvas.getContext('webgl2',{antialias:true,alpha:false});
- if(!gl)return null;
- const program=gl.createProgram();
+ let program; if(gl){
+ program=gl.createProgram();
  function shader(type,src){
   const s=gl.createShader(type);gl.shaderSource(s,'#version 300 es\n'+src);gl.compileShader(s);
   if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
@@ -42,6 +42,7 @@ export function buildChamber(canvas,anchor){
  frag=vec4(col,1.);
  }`);
  gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
+ }
  const data=[],tau=Math.PI*2;
  function quad(a,b,c,d,m){
   const [x,y,z]=b.map((v,i)=>v-a[i]),[X,Y,Z]=c.map((v,i)=>v-a[i]),n=[y*Z-z*Y,z*X-x*Z,x*Y-y*X],l=Math.hypot(...n)||1;
@@ -83,6 +84,33 @@ export function buildChamber(canvas,anchor){
   beam([x,-3,z+.42],[x,1.8,z+.42],.055,.06,1);beam([x,1.8,z+.42],[x*.64,4.7,z+.42],.048,.06,6)
  }
  ring(2.8,8,4.5,.25,0,64,.01);ring(3.1,3.22,4.47,.05,6,18,.05);
+ if(!gl){
+  const ctx=canvas.getContext('2d');let frame=0,mouse=0,target=0,draw,stillMode;
+  function play(gold,still){
+   cancelAnimationFrame(frame);stillMode=still;
+   const b=canvas.getBoundingClientRect(),a=anchor.getBoundingClientRect(),w=canvas.width=Math.round(b.width),h=canvas.height=Math.round(b.height),cx=a.left+a.width/2-b.left,cy=a.top+a.height/2-b.top,scale=a.height*1.86;
+   const colors=['#1e1d29','#956231','#484354',gold?'#ffc85b':'#b487ff','#22212c',gold?'#fff0a3':'#dabaff','#fff1c6'];
+   function render(){
+    ctx.fillStyle='#090813';ctx.fillRect(0,0,w,h);const faces=[];
+    for(let i=0;i<data.length;i+=42){
+     const points=[];let depth=0;
+     for(const off of [0,7,14,35]){
+      const j=i+off,X=data[j],Y=data[j+1],Z=data[j+2],z=8.4-Z-.132*Y-mouse*.12*X;
+      points.push(cx+scale*(X-mouse*.12*Z)/z,cy-scale*(Y-.132*Z)/z);depth+=z
+     }
+     faces.push([depth,points,data[i+6],Math.abs(data[i+4]*.75+data[i+5]*.48+data[i+3]*.36)])
+    }
+    faces.sort((a,b)=>b[0]-a[0]);
+    for(const [,p,m,l] of faces){
+     ctx.beginPath();ctx.moveTo(p[0],p[1]);for(let j=2;j<8;j+=2)ctx.lineTo(p[j],p[j+1]);ctx.closePath();ctx.fillStyle=colors[m];ctx.fill();
+     if(m<3||m===4){ctx.fillStyle='rgba(4,3,12,'+(.55-.47*l)+')';ctx.fill()}
+    }
+    const g=ctx.createRadialGradient(cx,cy,0,cx,cy,scale*.52);g.addColorStop(0,gold?'#ffad4844':'#8a49ee55');g.addColorStop(1,'transparent');ctx.fillStyle=g;ctx.fillRect(0,0,w,h)
+   }
+   draw=()=>{frame=0;mouse=target;render()};draw()
+  }
+  return {play,move(x){if(!stillMode&&Math.abs(mouse-x)>.06){target=x;if(!frame)frame=requestAnimationFrame(draw)}},stop(){cancelAnimationFrame(frame);frame=0}}
+ }
  const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
  for(const [i,size,offset] of [[0,3,0],[1,3,12],[2,1,24]]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,gl.FLOAT,false,28,offset)}
  gl.enable(gl.DEPTH_TEST);gl.clearColor(.022,.018,.04,1);
