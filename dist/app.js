@@ -266,8 +266,17 @@ document.head.append(style);
 best.classList.add('vault');
 best.innerHTML='<div class="chamber"><canvas aria-hidden="true"></canvas><div class="vaultBar"><button id="bestExit" autofocus>← All categories</button><strong>ASHUTOSH / FILMS</strong></div><div class="stageBody"><div><h2 id="bestLabel"></h2><p id="filmIntro"></p><div class="filmList"></div></div><div class="screenMount" style="display:grid;width:100%"></div></div><div class="collectionNav" role="group" aria-label="Film collections"></div></div>';
 const mount=best.querySelector('.screenMount'),list=best.querySelector('.filmList'),nav=best.querySelector('.collectionNav'),fx=best.querySelector('canvas'),ctx=fx.getContext('2d');
-let anim,collection=0;
+let anim,collection=0,room3D,roomImport;
+const volume=document.createElement('canvas');volume.setAttribute('aria-hidden','true');fx.before(volume);
+style.textContent+=`#best .chamber canvas{pointer-events:none}.chamber:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#04040be8,#06060ca8 32%,transparent 67%),linear-gradient(#06050ad9,transparent 19%,transparent 78%,#05050ce8);pointer-events:none}.chamber canvas:first-child{z-index:-3}.chamber canvas:nth-child(2){z-index:-2;opacity:.47}.chamber .projection:after{display:none}@media(max-width:740px){.chamber:before{background:linear-gradient(#05050af5,#05050abb 28%,transparent 52%,#05050add 86%)}}`;
+best.addEventListener('pointermove',e=>room3D?.move(e.clientX/innerWidth*2-1,e.clientY/innerHeight*2-1));
+function renderChamber(){
+ if(!best.open)return;
+ if(room3D){room3D.play(collection===4,paused||reduced.matches);return}
+ if(!roomImport)roomImport=import('./chamber.js?v=1').then(m=>{room3D=m.buildChamber(volume,mount);if(room3D)renderChamber()}).catch(console.warn)
+}
 function illuminate(){
+ renderChamber();
  cancelAnimationFrame(anim);
  const w=fx.clientWidth,h=fx.clientHeight,d=Math.min(devicePixelRatio,1.5),x=mount.offsetLeft+mount.offsetWidth/2,y=mount.offsetTop+mount.offsetHeight/2;
  fx.width=w*d;fx.height=h*d;ctx.scale(d,d);
@@ -312,7 +321,7 @@ function gallery(i){
 for(const i of [0,1,4,2,3]){const b=document.createElement('button');b.dataset.index=i;b.textContent=collections[i].name;b.onclick=()=>gallery(i);nav.append(b)}
 goldCard.onclick=()=>gallery(4);
 $('bestExit').onclick=()=>best.close();
-best.addEventListener('close',()=>{cancelAnimationFrame(anim);mount.replaceChildren();openWork()});
+best.addEventListener('close',()=>{room3D?.stop();cancelAnimationFrame(anim);mount.replaceChildren();openWork()});
 window.addEventListener('resize',()=>{if(best.open)illuminate()});
 const grade=document.querySelector('.room-grade'),realm=$('realm'),orbit=createIncursion(realm);
 function renderWorkshop(j){
