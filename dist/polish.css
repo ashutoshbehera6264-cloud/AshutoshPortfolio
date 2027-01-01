@@ -1,4 +1,5 @@
-body .masthead{background:#09090b;padding-block:6px;z-index:100;gap:8px}
+body .masthead{background:transparent;padding-block:6px;z-index:100;gap:8px}
+.masthead nav .active::after{content:none}
 .masthead nav a,#contact a,#contact button{display:flex;align-items:center;min-height:44px}
 #contact{margin:auto;padding:26px;width:min(94vw,410px);background:#121214;color:white;border:1px solid #fff3;border-top:3px solid var(--red);height:auto;max-height:90dvh}
 #contact::backdrop{background:#000b}
