@@ -96,7 +96,7 @@ const tour=document.querySelector('.tour'),hero=document.querySelector('.walk'),
 const portalFX=createPortal($('portalScene'),$('portalShell'),$('portalSparks'),$('portalControls'),()=>document.body.classList.remove('opening-active'));
 const exhibition=createExhibition(i=>{
  if(i===4){openWork();goldCard.click()}
- else openWork(i+3)
+ else {openWork();gallery(i)}
 }),header=document.querySelector('header'),bar=document.querySelector('.tour-footer');
 const labels=['Workshop','Selected work',...projectData.map(p=>p.name)],stopCount=labels.length;
 let w,h,stepHeight,mobile,inView=true,paused=reduced.matches,restore=null,active=-1;
@@ -193,13 +193,13 @@ for(const [i,p] of projectData.entries()){
  const face=categoryCard(i);
  row.append(face);
  bindCard(row,face);
- row.onclick=()=>openWork(i+3);
+ row.onclick=()=>gallery(i);
  if(i===2)workRows.append(goldCard);
  workRows.append(row);
  const el=document.createElement('button');el.className='film-screen';
  el.append(categoryCard(i));
  p.el=el;
- el.onclick=()=>active===i?showCover(i,el):openWork(i+3);
+ el.onclick=()=>gallery(i);
  const card=document.createElement('button');
  card.className='case';
  const media=document.createElement('div');
@@ -211,7 +211,7 @@ for(const [i,p] of projectData.entries()){
  heading.textContent=p.name;
  label.append(heading);
  card.append(media,label);
- card.onclick=()=>showCover(i,card);
+ card.onclick=()=>gallery(i);
  $('sectionCovers').append(card);
  $('displays').append(el)
 }
@@ -228,41 +228,92 @@ function sync(){
  document.body.classList.toggle('paused',paused);
 }
 toggle.onclick=()=>{paused=!paused;sync()};reduced.onchange=e=>{paused=e.matches;sync()};
-const picks=[
- {cover:1,title:'Golden Hour'},
- {cover:0,title:'The Pour'},
- {cover:2,title:'Quiet Spaces'}
-];
-const best=$('best'),featured=$('bestCover'),launch=$('bestOpen'),rail=best.querySelector('.best-nav');
-let pickIndex=0;
-const chapters=picks.map((item,i)=>{
- const button=document.createElement('button');
- button.textContent=item.title;
- button.onclick=()=>selectPick(i);
- rail.append(button);return button
-});
-function selectPick(i){
- pickIndex=(i+picks.length)%picks.length;
- const item=picks[pickIndex];
- chapters.forEach((b,n)=>b.setAttribute('aria-pressed',String(n===pickIndex)));
- $('bestMeta').textContent=projectData[item.cover].name;
- $('bestTitle').textContent=item.title;
- featured.replaceChildren(categoryCard(item.cover));
-}
-launch.onclick=()=>{
- clearTimeout(snapTimer);
- best.showModal();selectPick(pickIndex);
-};
-$('bestExit').onclick=()=>best.close();
-best.addEventListener('close',()=>{
- launch.focus({preventScroll:true})
-});
-best.addEventListener('keydown',e=>{
- if(e.altKey||e.ctrlKey||e.metaKey)return;
- if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
-  e.preventDefault();selectPick(pickIndex+(e.key==='ArrowLeft'?-1:1));chapters[pickIndex].focus()
+const best=$('best');
+// Each category accepts {title,src,poster,featured}. Featured films also appear in Best Work.
+const films={food:[],kanuma:[],theos:[],architecture:[]};
+const collections=[...projectData,{name:'Best Work',blurb:'A selection of films from across the four collections.'}];
+const style=document.createElement('style');
+style.textContent=`
+#best.vault{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:auto;color:#faf7ff;background:radial-gradient(ellipse at 68% 50%,#38224e 0%,#151120 33%,#08080e 70%);--accent:#cea6ff}
+#best.vault[open]{display:block}
+#best.vault.gold{--accent:#f6ce81;background:radial-gradient(ellipse at 68% 50%,#43321e,#191411 35%,#090809 70%)}
+.vault .chamber{position:relative;isolation:isolate;min-height:100%;display:grid;grid-template-rows:auto 1fr auto;padding:4vh 6vw;overflow:hidden}
+.chamber canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
+.chamber button{color:inherit;font:inherit;cursor:pointer;background:none;border:0;padding:10px 0}
+.chamber button:hover,.chamber button:focus-visible{color:var(--accent)}
+.chamber .vaultBar,.chamber .collectionNav{display:flex;align-items:center;gap:2vw;flex-wrap:wrap;font-size:14px}
+.chamber .vaultBar{justify-content:space-between;border-bottom:1px solid #ffffff25;padding-bottom:12px}
+.vaultBar strong{letter-spacing:.28em;font-size:12px;color:var(--accent)}
+.collectionNav{border-top:1px solid #fff3;padding-top:12px}
+.collectionNav button[aria-pressed=true]{color:var(--accent);box-shadow:inset 0 -2px}
+.chamber .stageBody{display:grid;grid-template-columns:46% 54%;align-items:center;padding:32px 0;gap:0}
+.chamber h2{font:clamp(52px,7vw,130px)/.94 VaultDisplay,Impact,sans-serif;text-transform:uppercase;margin:0;letter-spacing:0;color:white}
+@font-face{font-family:VaultDisplay;src:url(assets/display.ttf)}
+.chamber p{max-width:36ch;line-height:1.55;font-size:clamp(15px,1.3vw,21px);color:#d4cddc;margin:22px 0}
+.chamber .filmStatus{font-size:14px;color:var(--accent);border-left:2px solid;padding-left:14px}
+.chamber .projection{position:relative;justify-self:center;width:min(37vw,38vh);aspect-ratio:1049/1499;perspective:900px}
+.projection .diamond{transform:rotateY(-9deg);border-radius:4%;box-shadow:0 22px 50px #0009,0 0 44px color-mix(in srgb,var(--accent) 24%,transparent)}
+.gold .projection .diamond{background:url(assets/gold.webp) center/100% 100%}
+.gold .projection .card-trim{left:34%;width:31.5%;top:85.85%;height:4.7%;background:linear-gradient(115deg,#ca8513,#ffed97 36%,#ffd052 62%,#c88414);color:#865008}
+.projection:after{content:'';position:absolute;left:-22%;right:-22%;height:9%;bottom:-12%;border:1px solid var(--accent);border-radius:50%;box-shadow:0 0 14px var(--accent),inset 0 0 16px var(--accent);opacity:.5}
+.chamber .filmList{display:flex;gap:10px;flex-wrap:wrap}
+.chamber .filmList button{border:1px solid #fff4;padding:10px 15px}
+.chamber .filmList button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.chamber video{display:block;width:100%;max-height:60dvh;object-fit:contain;background:#050509;box-shadow:0 0 36px #0008}
+@media(max-width:740px){.vault .chamber{padding:16px 5vw 84px}.chamber .stageBody{display:flex;flex-direction:column;justify-content:center;text-align:center;gap:22px;padding:24px 0 42px}.chamber h2{font-size:clamp(40px,11vw,68px)}.chamber p{margin:12px auto}.chamber .filmStatus{border:0;padding:0}.chamber .projection{width:min(48vw,23vh)}.chamber .collectionNav{justify-content:center;gap:0 16px;font-size:12px}.vaultBar strong{font-size:10px}.chamber .filmList{justify-content:center}.chamber video{max-height:42dvh}}
+`;
+document.head.append(style);
+best.classList.add('vault');
+best.innerHTML='<div class="chamber"><canvas aria-hidden="true"></canvas><div class="vaultBar"><button id="bestExit" autofocus>← All categories</button><strong>ASHUTOSH / FILMS</strong></div><div class="stageBody"><div><h2 id="bestLabel"></h2><p id="filmIntro"></p><div class="filmList"></div></div><div class="screenMount" style="display:grid;width:100%"></div></div><div class="collectionNav" role="group" aria-label="Film collections"></div></div>';
+const mount=best.querySelector('.screenMount'),list=best.querySelector('.filmList'),nav=best.querySelector('.collectionNav'),fx=best.querySelector('canvas'),ctx=fx.getContext('2d');
+let anim,collection=0;
+function illuminate(){
+ cancelAnimationFrame(anim);
+ const w=fx.clientWidth,h=fx.clientHeight,d=Math.min(devicePixelRatio,1.5),x=mount.offsetLeft+mount.offsetWidth/2,y=mount.offsetTop+mount.offsetHeight/2;
+ fx.width=w*d;fx.height=h*d;ctx.scale(d,d);
+ const color=collection===4?'245,192,96':'182,125,255',r=Math.min(w*.28,h*.39),start=performance.now();
+ const dots=Array.from({length:530},()=>[Math.random()*6.283,Math.random(),Math.random()]);
+ function paint(now){
+ const t=paused||reduced.matches?1:Math.min(1,(now-start)/1060);
+ ctx.clearRect(0,0,w,h);
+ for(let k=0;k<4;k++){
+ ctx.strokeStyle='rgba('+color+','+(.21-k*.038)+')';ctx.lineWidth=k===1?2:1;
+ for(let i=0;i<72;i++){
+ const a=i*Math.PI/36,b=a+.074,R=r*(.96+k*.08);
+ ctx.beginPath();ctx.arc(x,y,R,a,b);ctx.stroke();
+ if(k===2){ctx.beginPath();ctx.moveTo(x+R*Math.cos(a),y+R*Math.sin(a));ctx.lineTo(x+(R+12)*Math.cos(a+.04),y+(R+12)*Math.sin(a+.04));ctx.lineTo(x+R*Math.cos(b),y+R*Math.sin(b));ctx.stroke()}
+ }}
+ for(const [a,b,c] of dots){
+ const angle=a+(1-t)*(1-t)*2.6,R=r*(.94+b*.36+(1-t)**3*c*2);
+ ctx.fillStyle='rgba('+color+','+(.12+c*.58)+')';ctx.fillRect(x+R*Math.cos(angle),y+R*Math.sin(angle),1+c,1+c)
  }
-});
+ if(t<1)anim=requestAnimationFrame(paint)
+ }
+ paint(start)
+}
+function gallery(i){
+ clearTimeout(snapTimer);collection=i;
+ const p=collections[i],items=i===4?Object.values(films).flat().filter(f=>f.featured):films[p.id];
+ best.classList.toggle('gold',i===4);$('bestLabel').textContent=p.name;$('filmIntro').textContent=p.blurb;
+ if(!best.open)best.showModal();
+ [...nav.children].forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.index===i)));
+ list.replaceChildren();mount.replaceChildren();
+ if(items.length){
+ const video=document.createElement('video');video.controls=true;video.playsInline=true;video.preload='none';mount.append(video);
+ function choose(n){const f=items[n];video.pause();video.poster=f.poster||'';video.src=f.src;video.setAttribute('aria-label',f.title);[...list.children].forEach((b,j)=>b.setAttribute('aria-pressed',String(j===n)))}
+ items.forEach((f,n)=>{const b=document.createElement('button');b.textContent=f.title;b.onclick=()=>{choose(n);video.play().catch(()=>{})};list.append(b)});choose(0)
+ }else{
+ const holder=document.createElement('div');holder.className='projection';holder.append(i===4?goldCard.firstElementChild.cloneNode(true):categoryCard(i));mount.append(holder);
+ const msg=document.createElement('p');msg.className='filmStatus';msg.textContent='Films coming soon';list.append(msg)
+ }
+ illuminate();
+ if(!paused&&!reduced.matches)mount.animate([{opacity:0,transform:'translateY(16px) scale(.92)'},{opacity:1,transform:'none'}],{duration:680,easing:'ease-out'})
+}
+for(const i of [0,1,4,2,3]){const b=document.createElement('button');b.dataset.index=i;b.textContent=collections[i].name;b.onclick=()=>gallery(i);nav.append(b)}
+goldCard.onclick=()=>gallery(4);
+$('bestExit').onclick=()=>best.close();
+best.addEventListener('close',()=>{cancelAnimationFrame(anim);mount.replaceChildren();openWork()});
+window.addEventListener('resize',()=>{if(best.open)illuminate()});
 const grade=document.querySelector('.room-grade'),realm=$('realm'),orbit=createIncursion(realm);
 function renderWorkshop(j){
  const grid=ease(j-1),focus=ease(j-2),index=clamp(j-3,0,3);
@@ -376,7 +427,7 @@ function showCover(i,button){
  $('fullCover').replaceChildren(categoryCard(i));
  dialog.showModal();
 }
-$('viewCover').onclick=e=>{if(active>=0)showCover(active,e.currentTarget)};
+$('viewCover').onclick=e=>{if(active>=0)gallery(active)};
 $('close').onclick=()=>dialog.close();
 dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});
 dialog.addEventListener('close',()=>restore?.focus({preventScroll:true}));
