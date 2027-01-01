@@ -1,5 +1,6 @@
 
 'use strict';
+importScripts('covers.js');
 const fit=x=>x,clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 let canvas,gl,eye,need,innerWidth,innerHeight,devicePixelRatio,replaceMedia,paint;
 // Ceiling XZ, target XZ at desk height, beam radii and intensity.
@@ -526,13 +527,26 @@ function installEmblem(g,ab,start,model){
   view(id).set(new Float32Array(model,offset,count*3));
   g.accessors[id].count=count
  }
+ const xyz=view(body.attributes.POSITION);
+ for(let i=0;i<xyz.length;i+=3){
+  xyz[i]*=.62;xyz[i+1]=1.2+(xyz[i+1]-1.2)*.62;xyz[i+2]*=.87
+ }
  const light=view(body.attributes._LIGHT);
  for(let i=0;i<count;i++)light.set([156,149,145,244],4*i);
  const idx=view(body.indices);
  idx.set(new Uint16Array(model,count*24));
  const a=g.accessors[body.indices];a.count=faces;
  const edge=g.accessors.push({...a,byteOffset:(a.byteOffset||0)+faces*2,count:trim})-1;
- mesh.primitives.push({...body,material:15,indices:edge})
+ mesh.primitives.push({...body,material:15,indices:edge});
+ // Reuse the outline on the back, with reversed normals and winding.
+ function rear(id,data){
+  const bufferView=g.bufferViews.push({data,byteLength:data.byteLength})-1;
+  return g.accessors.push({...g.accessors[id],bufferView,byteOffset:0})-1
+ }
+ const back=xyz.slice(),normals=view(body.attributes.NORMAL).slice(),outline=idx.slice(faces,faces+trim);
+ for(let i=2;i<back.length;i+=3){back[i]=-back[i]-.021;normals[i]*=-1}
+ for(let i=0;i<outline.length;i+=3)[outline[i],outline[i+1]]=[outline[i+1],outline[i]];
+ mesh.primitives.push({...body,material:15,indices:rear(edge,outline),attributes:{...body.attributes,POSITION:rear(body.attributes.POSITION,back),NORMAL:rear(body.attributes.NORMAL,normals)}})
 }
 // Bake the same foil artwork and unnumbered plates as the Work gallery.
 async function mountCards(g){
@@ -542,23 +556,17 @@ async function mountCards(g){
   return createImageBitmap(await r.blob())
  };
  const font=new FontFace('CardDisplay','url(assets/display.ttf)',{weight:'700'});
- const [silver,gold]=await Promise.all([load('diamond'),load('gold'),font.load().then(f=>self.fonts.add(f)).catch(()=>{})]);
- const labels=['FOOD & BEVERAGE','HOSPITALITY','INTERIOR','REAL ESTATE'];
+ const [gold]=await Promise.all([load('gold'),font.load().then(f=>self.fonts.add(f)).catch(()=>{})]);
  function face(i){
-  const special=i===4,panel=new OffscreenCanvas(524,750),c=panel.getContext('2d');
-  if(special)c.drawImage(gold,0,0,524,750);
-  else c.drawImage(silver,(i%2)*524.5,i>=2?749.5:0,524.5,749.5,0,0,524,750);
+  const panel=new OffscreenCanvas(524,750),c=panel.getContext('2d');
+  if(i!==4){drawCover(panel,i,'CardDisplay');return panel.transferToImageBitmap()}
+  const special=true;c.drawImage(gold,0,0,524,750);
   function plate(x,y,w,h,points,colors){
    const grad=c.createLinearGradient(x,y,x+w,y+h);
    colors.forEach((color,n)=>grad.addColorStop(n/(colors.length-1),color));
    c.fillStyle=grad;c.beginPath();
    for(const [a,b] of points)c.lineTo(x+a*w,y+b*h);
    c.closePath();c.fill()
-  }
-  if(!special){
-   plate(110,465,301,37,[[.05,0],[.95,0],[1,.5],[.95,1],[.05,1],[0,.5]],['#aaa8a5','#e9e6df','#c4c1bd','#dedad5','#aaa8a6']);
-   c.font='700 29px CardDisplay, sans-serif';c.textAlign='center';c.fillStyle='#211d1b';
-   c.fillText(labels[i],261,494,266)
   }
   const y=special?644:638;
   plate(177,y,167,35,[[.13,0],[.87,0],[1,1],[0,1]],special?['#ca8513','#ffed97','#ffd052','#c88414']:['#858389','#dedcd7','#b7b6b4','#79787b']);
@@ -577,7 +585,7 @@ async function mountCards(g){
  const index=g.textures.push({source:g.goldSlot})-1;
  const material=g.materials.push({name:'Gold edition',pbrMetallicRoughness:{baseColorTexture:{index}}})-1;
  g.meshes.push({name:'Best Work',primitives:[{...source,material,attributes:{...source.attributes,POSITION}}]});
- silver.close();gold.close()
+ gold.close()
 }
 function displayLight(slot,g){return slot===g.goldSlot?goldGain:lights[slot<4?4+slot:1]}
 async function init(){

@@ -40,11 +40,14 @@ export function guideMesh(session,time,eye,low=false){
  // Skin at a controlled cadence; the result is reused if the clock sample is unchanged.
  if(k===key&&cache)return cache;key=k;
  const birth=session.reduced?1:clamp((performance.now()-session.materialized)/500,0,1);
- const scale=2.38/(m.bounds[1][2]-m.bounds[0][2])*(.88+.12*birth),cs=Math.cos(yaw),sn=Math.sin(yaw),zmin=m.bounds[0][2],bob=session.reduced?0:.035*Math.sin(t*2.4);
+ const scale=(session.external?2.38:session.station>=2&&session.station<=6?1.24:1.92)/(m.bounds[1][2]-m.bounds[0][2])*(.88+.12*birth),cs=Math.cos(yaw),sn=Math.sin(yaw),zmin=m.bounds[0][2],bob=session.reduced?0:.035*Math.sin(t*2.4);
  const n=m.bones*12,a=m.a,p=m.p,v=m.v,j=m.j,w=m.w;
  const mat=new Float32Array(n);for(let i=0;i<n;i++)mat[i]=a[f0*n+i]+(a[f1*n+i]-a[f0*n+i])*mix;
  for(let i=0;i<m.vertices;i++){const q=i*3,b=i*4,X=p[q],Y=p[q+1],Z=p[q+2];let x=0,y=0,z=0;
   for(let k=0;k<4;k++){const wt=w[b+k];if(!wt)continue;const o=j[b+k]*12;x+=wt*(mat[o]*X+mat[o+1]*Y+mat[o+2]*Z+mat[o+3]);y+=wt*(mat[o+4]*X+mat[o+5]*Y+mat[o+6]*Z+mat[o+7]);z+=wt*(mat[o+8]*X+mat[o+9]*Y+mat[o+10]*Z+mat[o+11])}
+  // Curve the lip line on the supplied rig, leaving the cheeks and eyes intact.
+  if(z>2.06&&z<2.18&&Math.abs(x+.05)<.3&&y>-.13&&y<.21)
+   z+=.085*Math.pow((x+.05)/.26,2)-.028;
   v[q]=loc[0]+scale*(x*cs-y*sn);v[q+1]=loc[1]+scale*(x*sn+y*cs);v[q+2]=loc[2]+scale*(z-zmin)+bob;
  }
  const out=new Float32Array(base.length+m.triangles*18);out.set(base);let o=base.length;

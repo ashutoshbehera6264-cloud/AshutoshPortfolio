@@ -1,12 +1,12 @@
 function createExhibition(openWall){
 const wallX=[-5.58,-3.06,3.06,5.58,0];
 const shots=[
- ['Entrance',-.18,2.55,9.38,0,2.11,-1.55,54],
+ ['Entrance',-2.85,2.55,9.38,-.45,2.11,-1.55,54],
  ['Overlook',6.65,4.11,8,-1.1,1.73,-1.17,54],
  ['Projection deck',-2.21,1.89,4.61,0,1.83,0,53],
  ['Film archive',0,3.55,-2.06,0,2.11,-8.5,84],
  ['Edit console',-4.685,1.86,5.6,-4.685,1.68,2.85,44],
- ['Robotics',6.49,2.12,3,3.96,1.94,.43,62],
+ ['Robotics',6.85,2.45,2.25,3.96,1.84,.43,53],
  ['Reverse angle',1,2.66,-7.65,0,1.8,2.4,54],
  ...['Food & Beverage','Hospitality','Interiors','Real Estate','Best Work'].map((name,i)=>{const x=wallX[i];return [name,x,2.32,i===4?-3.55:-4.01,x,2.32,-8.358,47]})
 ];
@@ -24,7 +24,7 @@ const shots=[
  }
  function choose(i){
   angle=(i+shots.length)%shots.length;views.selectedIndex=angle;target=pose(angle);
-  $('cameraHint').textContent=angle>=7?'Tap the card again to open · ↺ to return':matchMedia('(pointer:coarse)').matches?'Drag to turn · Swipe to move · Tap to zoom':'Drag to look · Scroll to move · Click to zoom';
+  $('cameraHint').textContent=angle>=7?'Tap the card to open · ↺ to return':matchMedia('(pointer:coarse)').matches?'Drag to turn · Swipe to move · Tap a card to open':'Drag to look · Scroll to move · Click a card to open';
   if(eye)eye[3]+=2*Math.PI*Math.round((target[3]-eye[3])/(2*Math.PI))
  }
  shots.forEach((s,i)=>views.add(new Option(s[0],i)));choose(0);eye=target.slice();
@@ -38,7 +38,7 @@ const shots=[
   console.warn('Using the workshop render on this device.');
  }
  try{
-  worker=new Worker('studio-worker.js?v=goldcue2');
+  worker=new Worker('studio-worker.js?v=studio7');
   worker.onmessage=({data})=>{
     if(data.status==='error'){console.warn(data.message);fail();return}
     if(data.status==='ready'){gpu=data.gpu;ready=true;return}
@@ -84,7 +84,7 @@ const shots=[
   return Y<.53||Y>3.86?-1:wallX.findIndex(cx=>cx!==0&&Math.abs(X-cx)<1.13)
  }
  hero.addEventListener('pointerdown',e=>{
-  if(!enabled||!e.isPrimary||e.button!==0||bar.contains(e.target))return;
+  if(!enabled||!e.isPrimary||e.button!==0||bar.contains(e.target)||e.target.closest('a,button,select'))return;
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,travel:0};hero.setPointerCapture(e.pointerId)
  });
  hero.addEventListener('pointermove',e=>{
@@ -102,13 +102,11 @@ const shots=[
   if(!drag||drag.id!==e.pointerId)return;
   const i=drag.travel<9?panelAt(e):-1;drag=null;
   if(i<0)return;
-  const close=angle===7+i&&Math.hypot(shown[0]-target[0],shown[1]-target[1],shown[2]-target[2])<.18;
-  if(close){exit(false);openWall(i)}
-  else choose(7+i)
+  exit(false);openWall(i)
  });
  hero.addEventListener('pointercancel',()=>drag=null);
  hero.addEventListener('wheel',e=>{
-  if(!enabled||bar.contains(e.target))return;
+  if(!enabled||bar.contains(e.target)||e.target.closest('a,button,select'))return;
   e.preventDefault();shift(clamp(e.deltaY*(e.deltaMode?16:1)*.006,-1.45,1.45),0)
  },{passive:false});
  return (w,h,j,px,py,paused)=>{

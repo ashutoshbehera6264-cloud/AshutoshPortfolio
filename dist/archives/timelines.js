@@ -40,7 +40,7 @@ export function makeTimelines(reduced=false,scale=1,session={}){
      const photo=session.profilePhoto;
      if(photo){ctx.save();ctx.filter='sepia(.42) saturate(.72)';ctx.drawImage(photo,photo.width*.17,photo.height*.22,photo.width*.66,photo.height*.57,W*.09,H*.22,W*.37,H*.66);ctx.restore()}else{line('PHOTO',.10,.50,20);line('UNAVAILABLE',.10,.60,15)}
      ctx.strokeStyle='#b68b49';ctx.strokeRect(W*.09,H*.22,W*.37,H*.66);
-     line('ASHUTOSH',.51,.39,26);line('BEHERA',.51,.51,26);line('HYDERABAD',.51,.73,18);line('INDIA',.51,.82,18);
+     line('ASHUTOSH',.51,.39,26);line('BEHERA',.51,.51,26);line('KOLKATA',.51,.73,18);line('INDIA',.51,.82,18);
     }else if(d.profile===1){
      line('PERSONNEL PROFILE',.09,.16,25);line('ASHUTOSH',.09,.36,52);line('BEHERA',.09,.53,50);line('AI VIDEO EDITOR',.09,.69,30);line('MOTION GRAPHICS',.09,.81,30);line('DESIGNER',.09,.91,26);
     }else{
@@ -48,7 +48,7 @@ export function makeTimelines(reduced=false,scale=1,session={}){
     }
     ctx.restore();return;
    }
-   ctx.fillStyle='#edb972';ctx.font='bold '+Math.round((d.id==='wall'?16:18)*scale)+'px monospace';ctx.textAlign='center';ctx.fillText(d.title,W*.5,H*.15,W*.91);ctx.textAlign='left';
+   ctx.fillStyle='#edb972';ctx.font='bold '+Math.round((d.id==='wall'?18:21)*scale)+'px monospace';ctx.textAlign='center';ctx.fillText(d.title,W*.5,H*.15,W*.91);ctx.textAlign='left';
    const inset=.065,span=.87;
    const Y=(b,u)=>{
     const split=smooth((u-b.split)/(1-b.split));

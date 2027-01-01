@@ -266,8 +266,8 @@ export function cinema(gl,canvas,meta,buf,getCamera,status,session,onFailure){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const screens=makeTimelines(reduced.matches,1,session).map(d=>{
   const texture=gl.createTexture();gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,texture);
-  d.paint(0);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,d.canvas);
-  for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+  d.paint(0);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,d.canvas);gl.generateMipmap(gl.TEXTURE_2D);
+  for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
   return {...d,texture};
  });
  const timelineProgram=program(gl,timelineVert,timelineFrag),timelineVAO=gl.createVertexArray();
@@ -275,7 +275,7 @@ export function cinema(gl,canvas,meta,buf,getCamera,status,session,onFailure){
  let lastPaint=-Infinity;
  function paintScreens(now){
   gl.activeTexture(gl.TEXTURE5);
-  for(const d of screens){d.paint(now/1000);gl.bindTexture(gl.TEXTURE_2D,d.texture);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,d.canvas)}
+  for(const d of screens){d.paint(now/1000);gl.bindTexture(gl.TEXTURE_2D,d.texture);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,d.canvas);gl.generateMipmap(gl.TEXTURE_2D)}
   lastPaint=now;
  }
  function projectScreens(eye,F,R,U,lens){
@@ -309,7 +309,7 @@ export function cinema(gl,canvas,meta,buf,getCamera,status,session,onFailure){
   // Adaptive pixel budget; no continuous full-resolution drawing when stationary.
   if(moving&&dt>.036){if(++slow>3){quality=Math.max(.53,quality*.92);slow=0}}else if(moving&&dt<.021){quality=Math.min(1,quality+.008);slow=0}
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
-  const dpr=Math.min(devicePixelRatio||1,1.5,1800/Math.max(w,h))*(moving?(Math.round(quality*10)/10)*.83:1),W=Math.max(1,Math.round(w*dpr)),H=Math.max(1,Math.round(h*dpr));
+  const dpr=Math.min(Math.max(devicePixelRatio||1,moving?1:1.35),1.75,(moving?1800:2304)/Math.max(w,h))*(moving?(Math.round(quality*10)/10)*.83:1),W=Math.max(1,Math.round(w*dpr)),H=Math.max(1,Math.round(h*dpr));
   const key=current.map(x=>x.toFixed(4)).join(',')+W+','+H+','+session.power,changed=key!==prior,animate=(!reduced.matches||session.dirty)&&now-lastPaint>=48;
   if(!changed&&!animate)return;prior=key;session.dirty=false;if(animate)paintScreens(now);
   if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}

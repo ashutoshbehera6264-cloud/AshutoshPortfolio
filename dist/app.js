@@ -7,6 +7,8 @@ const projectData=[
  {id:'theos',name:'Interiors',category:'INTERIORS',blurb:'Detail and perspective bring thoughtfully designed living spaces to life.'},
  {id:'architecture',name:'Real Estate',category:'REAL ESTATE',blurb:'Architectural spaces and properties through moving images.'}
 ];
+$('contactLink').onclick=e=>{e.preventDefault();$('contact').showModal()};
+$('contact').onclick=e=>{if(e.target!==$('contact'))return;const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()};
 const entry=new URLSearchParams(location.search);
 const direct=location.hash==='#workshop'||entry.get('view')==='workshop';
 const entrySection=entry.get('section'),entryGuide=entry.get('guide')==='1';
@@ -20,7 +22,7 @@ const loader=$('openingLoader'),openingVideo=$('openingVideo'),skip=$('skipOpeni
 // Bring the red stage up with the original film's red title reveal.
 function matchTitle(){
  if(!opening)return;
- loader.classList.toggle('title-arrival',openingVideo.currentTime>=6.12);
+ loader.classList.toggle('title-arrival',openingVideo.currentTime>=5.1);
  if(openingVideo.requestVideoFrameCallback)openingVideo.requestVideoFrameCallback(matchTitle);
 }
 if(openingVideo.requestVideoFrameCallback)openingVideo.requestVideoFrameCallback(matchTitle);
@@ -153,14 +155,12 @@ function addTrim(face){
 function categoryCard(i){
  const p=projectData[i];
  const face=document.createElement('span');
- face.className='diamond';
- const plaque=document.createElement('span');
- plaque.className='card-plaque';
- plaque.textContent=p.id==='theos'?'INTERIOR':p.category;
- face.append(plaque);
- face.style.backgroundPosition=(i%2?100:0)+'% '+(i>=2?100:0)+'%';
+ face.className='diamond cinema-cover';face.dataset.art=i;
+ const canvas=document.createElement('canvas');canvas.width=524;canvas.height=750;
+ face.append(canvas);
+ const paint=()=>drawCover(canvas,i,'Display');
+ paint();document.fonts.ready.then(paint);
  face.setAttribute('aria-hidden','true');
- addTrim(face);
  return face
 }
 function bindCard(row,face){
@@ -327,7 +327,7 @@ const grade=document.querySelector('.room-grade'),realm=$('realm'),orbit=createI
 function renderWorkshop(j){
  const grid=ease(j-1),focus=ease(j-2),index=clamp(j-3,0,3);
 
- const overview=0;
+ const overview=1-ease(Math.abs(j-1)*8);
  const visibility=ease((j-1.25)/.75)*(1-ease(focus/.44));
  workIndex.hidden=visibility===0;
  workIndex.inert=visibility<.6;
@@ -337,7 +337,7 @@ function renderWorkshop(j){
  realm.style.setProperty('--dim',.58*focus);
  if(grid>0)orbit(w,h,time,paused);
 
- $('exhibition').inert=j<.9;bar.hidden=j<1.55;intro.hidden=true;intro.style.opacity=overview;intro.inert=overview<.45;
+ $('exhibition').inert=j<.9;bar.hidden=j<1.55||tour.getBoundingClientRect().bottom<h-2;intro.hidden=overview===0;intro.style.opacity=overview;intro.inert=overview<.45;
  grade.style.setProperty('--shade',(.015+.53*grid+.16*focus).toFixed(3));
  const pick=Math.round(index);setActive(focus>.43?pick:-1);
  if(active>=0)info.style.opacity=clamp((focus-.43)*2,0,1)*(.52+.48*(1-ease(Math.abs(pick-index)*2)));
@@ -400,7 +400,7 @@ window.addEventListener('scroll',()=>{
  const entrance=tour.offsetTop+(direct?0:stepHeight);
  if(entered&&scrollY<entrance-1){window.scrollTo({top:entrance,behavior:'instant'});return}
  if(roomOnly&&!opening&&!hero.classList.contains('fallback')&&scrollY>tour.offsetTop+(direct?0:stepHeight)+2){window.scrollTo({top:tour.offsetTop+(direct?0:stepHeight),behavior:'instant'});return}
- if(opening||dialog.open||best.open)return;
+ if(opening||dialog.open||best.open||$('contact').open)return;
  snapTimer=setTimeout(()=>{
   const p=(scrollY-tour.offsetTop)/stepHeight+(direct?1:0);
   if(!entered&&!direct&&p>.05&&p<.985){jump(1);return}

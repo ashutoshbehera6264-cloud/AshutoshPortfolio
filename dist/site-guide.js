@@ -25,13 +25,14 @@ function say(t){reply.textContent=t;try{speechSynthesis.cancel();const u=makeAss
 function route(place){close();window.portfolioGuideGo?.(place)}
 function answer(text){
  const q=text.trim().toLowerCase();if(!q)return;
+ if(/pric|cost|\brates?\b|budget|quote|charge|how much|fees?|instagram|whatsapp|contact|phone|email/.test(q)){close();document.getElementById('contact').showModal();return}
  if(/best work/.test(q))return route('best');
  if(/workshop|workspace/.test(q))return route('workshop');
  if(/work section|work gallery|selected work|show.*work/.test(q))return route('work');
  if(/(?:go|open|visit|take).*(?:about|profile|archive)/.test(q))return route('about');
  if(!records)return say('The archive is still connecting. Please try again shortly.');
  if(/resume|résumé|\bcv\b/.test(q)){say('Both résumé PDFs are available. Open About and select Contact to download them.');return}
- if(/contact|email|phone|linkedin|hire|available|availability|location|where.*based/.test(q))return say('Ashutosh is based in '+records.location+'. Available for '+records.availability.toLowerCase()+'. Email: '+records.contact.email+'. Both phone numbers and LinkedIn are available in the About contact terminal.');
+ if(/contact|email|phone|linkedin|hire|available|availability|location|where.*based/.test(q))return say('Ashutosh is based in '+records.location+'. Available for '+records.availability.toLowerCase()+'. Email: '+records.contact.email+'. His phone number and social links are available in the About contact terminal.');
  if(/skills|expertise|capabilities/.test(q))return say(records.skills.join(', ')+'.');
  if(/software|tools|equipment/.test(q))return say(records.tools.join(', ')+'.');
  if(/education|school|university/.test(q))return say(records.education.map(e=>e.institution+', '+e.qualification+', '+e.period).join('. '));

@@ -12,7 +12,7 @@ export function createGuideUI(session,{navigate,openBest,travel,reset,records}){
   2:['PROFILE & BIO',records.introduction],
   3:['CREATIVE TIMELINE',records.experience+' of experience. Explore the four creative branches and career records.'],
   4:['CREATIVE SKILLS','Creative and post-production capabilities.'],
-  5:['DESIGN & EDITING TOOLS','Confirmed software inventory.'],
+  5:['DESIGN & EDITING TOOLS','Editing, motion graphics and AI tools Ashutosh uses.'],
   6:['CONTACT & COLLABORATION',records.location+' · Available for '+records.availability.toLowerCase()+'.']
  };
  function moveGuide(i){if(i>=1&&i<=6){session.station=i;session.guide=true;session.mode='point';session.materialized=performance.now();session.dirty=true;navigate(i);setTimeout(()=>{if(!session.speaking){session.mode='idle';session.dirty=true}},1600)}}
@@ -39,23 +39,24 @@ export function createGuideUI(session,{navigate,openBest,travel,reset,records}){
   if(i===3){entry(records.experience,records.achievement);heading('CAREER RECORDS');for(const e of records.careerDates)entry(e.period+' / '+e.title,e.description);heading('CREATIVE BRANCHES')}
   if(i===4)list(records.skills);
   if(i===5){list(records.tools);entry('PROFICIENCY',records.toolNote)}
-  if(i===6){heading('CONTACT');link(records.contact.email,'mailto:'+records.contact.email);for(const p of records.contact.phones)link(p,'tel:'+p.replace(/[^+0-9]/g,''));link('LinkedIn ↗',records.socialLinks.linkedin);heading('RÉSUMÉ');link('Download ATS résumé (PDF)',records.resume.ats,true);link('Download creative résumé (PDF)',records.resume.creative,true)}
+  if(i===6){heading('CONTACT');link(records.contact.email,'mailto:'+records.contact.email);for(const p of records.contact.phones)link(p,'tel:'+p.replace(/[^+0-9]/g,''));link('WhatsApp ↗',records.socialLinks.whatsapp);link('Instagram ↗',records.socialLinks.instagram);link('LinkedIn ↗',records.socialLinks.linkedin);heading('RÉSUMÉ');link('Download ATS résumé (PDF)',records.resume.ats,true);link('Download creative résumé (PDF)',records.resume.creative,true)}
  }
  function showStation(i,{talk=false}={}){
   const d=descriptions[i]||descriptions[1];label.textContent=d[0];details.textContent=d[1];renderRecord(i);$('branches').hidden=i!==3;$('bestTerminal').hidden=i!==3;
-  panel.hidden=false;session.dirty=true;
+  panel.hidden=false;panel.scrollTop=0;session.dirty=true;
   if(talk){moveGuide(i);speak(d[1],'point')}
  }
  function unlock(){voiceActive=true;session.dirty=true}
  function answer(text){
   const q=text.trim().toLowerCase();if(!q)return;
-  unlock();panel.hidden=false;
+  unlock();panel.hidden=false;panel.scrollTop=0;
   if(/(?:go|take|open|show|visit|return).*(?:workshop|workspace)/.test(q)){travel('workshop');return}
   if(/(?:go|take|open|show|visit).*(?:work gallery|work section|selected work|all work)/.test(q)){travel('work');return}
-  if(/best work|show.*work|portfolio project/.test(q)){showStation(3);speak('Your selected work is available in the Work gallery. Select Open Best Work when you are ready.','point');moveGuide(3);$('bestTerminal').hidden=false;return}
+  if(/best work|show.*work|portfolio project/.test(q)){showStation(3);speak('Ashutosh\'s selected work is available in the Work gallery. Select Open Best Work when you are ready.','point');moveGuide(3);$('bestTerminal').hidden=false;return}
   let i=0,res='';
   if(/resume|résumé|\bcv\b/.test(q)){i=6;res='Both the ATS-friendly and creative résumés are ready. Select your preferred PDF in the contact terminal.'}
-  else if(/contact|email|phone|social|instagram|linkedin|hire|availability|available|location|where.*based/.test(q)){i=6;res='Ashutosh is based in '+records.location+'. He is available for '+records.availability.toLowerCase()+'. His email, two phone numbers and LinkedIn are in the contact terminal.'+(q.includes('instagram')?' An Instagram record has not been provided.':'')}
+  else if(/pric|cost|\brates?\b|budget|quote|charge|how much|fees?/.test(q)){i=6;res='For a quote, send Ashutosh your brief, video length and deadline via WhatsApp or email.'}
+  else if(/whatsapp|contact|email|phone|social|instagram|linkedin|hire|availability|available|location|where.*based/.test(q)){i=6;res='Ashutosh is based in '+records.location+'. He is available for '+records.availability.toLowerCase()+'. Reach him by phone, WhatsApp, email, Instagram or LinkedIn.'}
   else if(/software|tools|resolve|after effects|inventory|equipment/.test(q)){i=5;res='He uses '+records.tools.join(', ')+'.'}
   else if(/skill|capabilit|expertise|creative skills/.test(q)){i=4;res='His skills include '+records.skills.join(', ')+'.'}
   else if(/journey|experience|industry|industries|career|timeline|food|hospitality|interior|real estate/.test(q)){i=3;res='He has '+records.experience+' of experience, with freelance work since 2023 and The Vivid View since 2025. He has edited 300+ marketing videos. His portfolio covers '+records.categories.map(c=>c.name).join(', ')+'.'}

@@ -55,3 +55,6 @@ header .back{background:#18120ec9;border-color:#8e7959;font-size:12px}
 .bottom #askGuide:active{transform:scale(.95)}
 @media(max-width:700px){.bottom #askGuide{width:48px;height:48px}}
 @media(prefers-reduced-motion:reduce){.bottom #askGuide{transition:none}}
+#stage:has(#terminal:not([hidden])) #subtitle{display:none}
+.bottom .view-select #view{width:202px;height:44px;padding-inline:10px 26px}
+@media(max-width:700px){.bottom .view-select #view{width:174px;font-size:12px}.bottom .view-controls{flex-wrap:wrap}.bottom:has(#inspect:not([hidden])) .view-select{flex-shrink:0}}
